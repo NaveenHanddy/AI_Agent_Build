@@ -1,0 +1,13 @@
+# Stage 1 tasks (one per session, commit after each)
+- [ ] 1. Project skeleton: Django, Ninja, PostgreSQL, settings from environment, pytest, health check
+- [ ] 2. Accounts: register, login, logout
+- [ ] 3. Projects and members, with access-control tests
+- [ ] 4. Model interface, fake provider, usage logging
+- [ ] 5. OpenAI client with retries and timeouts
+- [ ] 6. Requirement input, versions and items
+- [ ] 7. Requirement agent schema and LangGraph graph (fake provider)
+- [ ] 8. Celery and Redis, run status, cancel, resume
+- [ ] 9. Edit, approve, version history, SRS markdown
+- [ ] 10. React screens: login, projects, input, review, approve
+- [ ] 11. Playwright journey and audit logs
+- [ ] 12. Check against SRS section 13; write setup guide

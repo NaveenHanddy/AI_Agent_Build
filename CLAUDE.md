@@ -1,0 +1,33 @@
+# AI Software Development Platform
+
+Multi-agent platform that turns software requirements into software. **We are building Stage 1 (MVP) only**:
+login, projects, model interface, Requirement Analysis Agent, review screen, versions, usage logs.
+
+## Read before working
+- docs/TASKS.md: what to build next. Do one task at a time.
+- docs/ARCHITECTURE.md, docs/DATA_MODEL.md, docs/API.md
+- docs/REQUIREMENT_AGENT.md: before touching agent code
+- docs/SECURITY.md, docs/TESTING.md
+- docs/SRS.md: full product scope; section 16 overrides earlier sections. Open only the parts you need.
+
+## Stack
+Ubuntu, Python, Django, Django Ninja, PostgreSQL, Celery, Redis, LangGraph, OpenAI API, React + TypeScript, Pytest, Playwright.
+
+## Rules
+- Propose a plan and wait for approval before editing.
+- Only `ai_models/` may import a provider SDK.
+- Agent output is validated against a Pydantic schema before it is saved.
+- Every query for project data is filtered by the user's project access.
+- Never read, print or commit `.env`. Add new variables to `.env.example`.
+- Tests never call a real model; use the fake provider.
+- Do not delete or weaken a test to make it pass.
+- Do not add features from later stages.
+- Ask before adding a dependency.
+
+## Definition of done
+Tests pass, migrations are included, docs are updated, and the task is ticked in docs/TASKS.md.
+
+## Commands
+Update this list as the project is set up.
+- Tests: `pytest`
+- Server: `python backend/manage.py runserver`
