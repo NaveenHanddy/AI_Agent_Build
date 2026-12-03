@@ -3,7 +3,7 @@ All tables have id, created_at, updated_at.
 
 | Table | Key fields |
 |---|---|
-| users | Django user |
+| users | Custom Django user (`accounts.User`): username, email (both unique, case-insensitive), password hash |
 | projects | name, description, owner, status (active, archived) |
 | project_members | project, user, role (owner, editor, viewer) |
 | project_requirements | project, raw_text (original, never edited) |

@@ -6,23 +6,18 @@ import logging
 
 from django.db import DatabaseError, connection
 from django.http import Http404, HttpRequest, HttpResponse
-from ninja import NinjaAPI, Schema
+from ninja import NinjaAPI, Schema, Status
 from ninja.errors import AuthenticationError, HttpError, ValidationError
+from ninja.security import django_auth
 
+from accounts.api import router as auth_router
 from config.middleware import error_code_for
+from config.schemas import ErrorOut
 
 logger = logging.getLogger(__name__)
 
-api = NinjaAPI(title="AI Software Development Platform", version="1.0.0")
-
-
-class ErrorDetail(Schema):
-    code: str
-    message: str
-
-
-class ErrorOut(Schema):
-    error: ErrorDetail
+# Session auth is the default: every endpoint requires a login unless it sets auth=None.
+api = NinjaAPI(title="AI Software Development Platform", version="1.0.0", auth=django_auth)
 
 
 class HealthOut(Schema):
@@ -48,7 +43,8 @@ def on_authentication_error(request, exc):
 
 @api.exception_handler(HttpError)
 def on_http_error(request, exc: HttpError):
-    return error_response(request, exc.status_code, error_code_for(exc.status_code), str(exc))
+    code = getattr(exc, "code", None) or error_code_for(exc.status_code)
+    return error_response(request, exc.status_code, code, str(exc))
 
 
 @api.exception_handler(Http404)
@@ -70,6 +66,8 @@ def health(request):
             cursor.fetchone()
     except DatabaseError:
         logger.exception("Health check: database unavailable")
-        return 503, {"error": {"code": "database_unavailable", "message": "Database is unavailable."}}
-    return 200, {"status": "ok", "database": "ok"}
+        return Status(503, {"error": {"code": "database_unavailable", "message": "Database is unavailable."}})
+    return Status(200, {"status": "ok", "database": "ok"})
 
+
+api.add_router("/auth", auth_router)
