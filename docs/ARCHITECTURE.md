@@ -4,7 +4,8 @@ React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement gra
                       \-> PostgreSQL
 
 ## Folders
-- backend/config: settings
+- backend/config: settings, API root, error shape
+- backend/common: shared abstract models (timestamps)
 - backend/accounts: users, login
 - backend/projects: projects, members
 - backend/requirements: inputs, versions, SRS, approval

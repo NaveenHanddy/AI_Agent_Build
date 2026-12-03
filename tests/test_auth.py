@@ -224,3 +224,8 @@ def test_me_requires_login(client):
 
     assert response.status_code == 401
     assert response.json() == {"error": {"code": "unauthorized", "message": "Authentication required."}}
+
+
+def test_user_has_timestamps(user):
+    assert user.created_at is not None
+    assert user.updated_at >= user.created_at
