@@ -6,6 +6,8 @@
 | GET /auth/me | Current user |
 | GET, POST /projects | List, create |
 | GET, PATCH /projects/{id} | View, edit, archive |
+| GET, POST /projects/{id}/members | List, add members |
+| PATCH, DELETE /projects/{id}/members/{user_id} | Change role, remove member |
 | POST /projects/{id}/requirements | Submit raw text |
 | POST /projects/{id}/analyses | Start analysis, returns run id |
 | GET /analyses/{id} | Status and errors |
@@ -33,3 +35,26 @@ Django session cookie plus CSRF. Every endpoint requires a login unless noted (`
 | GET /auth/me | none | 200 user | 401 unauthorized |
 
 User: `{"id": 1, "username": "alice", "email": "alice@example.com"}`. Usernames cannot contain `@`; usernames and emails are unique ignoring case; emails are stored lower-case. Passwords must pass Django's password validators.
+
+## Projects and members
+Roles rank viewer < editor < owner. A user who is not a member gets 404 for every project endpoint, the same as for a project that does not exist. A member without the required role gets 403.
+
+| Endpoint | Role | Body | Success | Errors |
+|---|---|---|---|---|
+| GET /projects?status=active\|archived | any | none | 200 list (only the user's projects, most recently updated first) | 422 |
+| POST /projects | logged in | `{name, description?}` | 201 project; the creator becomes owner | 422 |
+| GET /projects/{id} | viewer | none | 200 project | 404 |
+| PATCH /projects/{id} | editor for `name`, `description`; owner for `status` | any of `{name, description, status}` | 200 project | 403, 404, 409 (archived), 422 |
+| GET /projects/{id}/members | viewer | none | 200 list | 404 |
+| POST /projects/{id}/members | owner | `{username, role}`, role `editor` or `viewer` | 201 member | 403, 404 (project or user), 409 (already a member), 422 |
+| PATCH /projects/{id}/members/{user_id} | owner | `{role}` | 200 member | 403, 404, 409 (target is the owner), 422 |
+| DELETE /projects/{id}/members/{user_id} | owner | none | 204 | 403, 404, 409 (target is the owner) |
+
+Project: `{"id", "name", "description", "status", "owner": {"id", "username"}, "role", "created_at", "updated_at"}`; `role` is the current user's role.
+Member: `{"user": {"id", "username"}, "role", "created_at"}`. Member emails are not exposed.
+
+Rules:
+- Each project has exactly one owner, its creator. The owner role cannot be assigned, changed or removed through the API.
+- An archived project is read-only: only the owner can change `status` back to `active` (optionally with name or description in the same request).
+- Deleting projects is not in Stage 1.
+- Backend code reads project data only through `projects.access` (`projects_for_user`, `get_membership`).

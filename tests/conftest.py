@@ -23,3 +23,48 @@ def user(db):
     return get_user_model().objects.create_user(
         username="alice", email="alice@example.com", password=PASSWORD
     )
+
+
+class ApiClient:
+    """A logged-in test client that sends JSON and the CSRF header on unsafe requests."""
+
+    def __init__(self, user=None):
+        self.client = Client(enforce_csrf_checks=True)
+        if user is not None:
+            self.client.force_login(user)
+        self.client.get("/api/auth/csrf")
+
+    def _headers(self):
+        return {"X-CSRFToken": self.client.cookies["csrftoken"].value}
+
+    def get(self, path, **params):
+        return self.client.get(path, params)
+
+    def post(self, path, data=None):
+        return self.client.post(
+            path, data or {}, content_type="application/json", headers=self._headers()
+        )
+
+    def patch(self, path, data=None):
+        return self.client.patch(
+            path, data or {}, content_type="application/json", headers=self._headers()
+        )
+
+    def delete(self, path):
+        return self.client.delete(path, headers=self._headers())
+
+
+@pytest.fixture
+def make_user(db):
+    def make(username):
+        return get_user_model().objects.create_user(
+            username=username, email=f"{username}@example.com", password=PASSWORD
+        )
+
+    return make
+
+
+@pytest.fixture
+def api_for(db):
+    """api_for(user) returns an ApiClient logged in as that user; api_for(None) is anonymous."""
+    return ApiClient

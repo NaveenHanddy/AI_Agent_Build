@@ -5,7 +5,7 @@ All tables have id, created_at, updated_at.
 |---|---|
 | users | Custom Django user (`accounts.User`): username, email (both unique, case-insensitive), password hash |
 | projects | name, description, owner, status (active, archived) |
-| project_members | project, user, role (owner, editor, viewer) |
+| project_members | project, user, role (owner, editor, viewer); one row per user per project; the owner also has an owner row |
 | project_requirements | project, raw_text (original, never edited) |
 | requirement_versions | project, number, source_input, status (draft, approved), content (JSON), created_by |
 | requirement_items | version, code (FR-001), type, title, description, priority, source, status, acceptance_criteria |

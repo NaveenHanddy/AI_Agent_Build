@@ -1,7 +1,7 @@
 # Stage 1 tasks (one per session, commit after each)
 - [x] 1. Project skeleton: Django, Ninja, PostgreSQL, settings from environment, pytest, health check
 - [x] 2. Accounts: register, login, logout
-- [ ] 3. Projects and members, with access-control tests
+- [x] 3. Projects and members, with access-control tests
 - [ ] 4. Model interface, fake provider, usage logging
 - [ ] 5. OpenAI client with retries and timeouts
 - [ ] 6. Requirement input, versions and items

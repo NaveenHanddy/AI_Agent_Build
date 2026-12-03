@@ -13,6 +13,7 @@ from ninja.security import django_auth
 from accounts.api import router as auth_router
 from config.middleware import error_code_for
 from config.schemas import ErrorOut
+from projects.api import router as projects_router
 
 logger = logging.getLogger(__name__)
 
@@ -71,3 +72,4 @@ def health(request):
 
 
 api.add_router("/auth", auth_router)
+api.add_router("/projects", projects_router)
