@@ -1,0 +1,4 @@
+Django==5.2.20
+django-environ==0.14.0
+django-ninja==1.8.0
+psycopg[binary]==3.3.9

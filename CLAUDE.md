@@ -29,5 +29,8 @@ Tests pass, migrations are included, docs are updated, and the task is ticked in
 
 ## Commands
 Update this list as the project is set up.
-- Tests: `pytest`
-- Server: `python backend/manage.py runserver`
+- Setup: `python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt`
+- Activate: `source .venv/bin/activate`
+- Migrate: `python backend/manage.py migrate`
+- Tests: `pytest` (DB user needs CREATEDB to create the test database)
+- Server: `python backend/manage.py runserver` (health check: `GET /api/health`, API docs: `/api/docs`)

@@ -1,0 +1,75 @@
+"""Root Django Ninja API, mounted at /api.
+
+All errors use the shape {"error": {"code": "...", "message": "..."}} (docs/API.md).
+"""
+import logging
+
+from django.db import DatabaseError, connection
+from django.http import Http404, HttpRequest, HttpResponse
+from ninja import NinjaAPI, Schema
+from ninja.errors import AuthenticationError, HttpError, ValidationError
+
+from config.middleware import error_code_for
+
+logger = logging.getLogger(__name__)
+
+api = NinjaAPI(title="AI Software Development Platform", version="1.0.0")
+
+
+class ErrorDetail(Schema):
+    code: str
+    message: str
+
+
+class ErrorOut(Schema):
+    error: ErrorDetail
+
+
+class HealthOut(Schema):
+    status: str
+    database: str
+
+
+def error_response(request: HttpRequest, status: int, code: str, message: str) -> HttpResponse:
+    return api.create_response(
+        request, {"error": {"code": code, "message": message}}, status=status
+    )
+
+
+@api.exception_handler(ValidationError)
+def on_validation_error(request, exc):
+    return error_response(request, 422, "validation_error", "The request data is invalid.")
+
+
+@api.exception_handler(AuthenticationError)
+def on_authentication_error(request, exc):
+    return error_response(request, 401, "unauthorized", "Authentication required.")
+
+
+@api.exception_handler(HttpError)
+def on_http_error(request, exc: HttpError):
+    return error_response(request, exc.status_code, error_code_for(exc.status_code), str(exc))
+
+
+@api.exception_handler(Http404)
+def on_not_found(request, exc):
+    return error_response(request, 404, "not_found", "Not found.")
+
+
+@api.exception_handler(Exception)
+def on_unexpected_error(request, exc):
+    logger.exception("Unhandled API error")
+    return error_response(request, 500, "internal_error", "An unexpected error occurred.")
+
+
+@api.get("/health", response={200: HealthOut, 503: ErrorOut}, auth=None, tags=["system"])
+def health(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except DatabaseError:
+        logger.exception("Health check: database unavailable")
+        return 503, {"error": {"code": "database_unavailable", "message": "Database is unavailable."}}
+    return 200, {"status": "ok", "database": "ok"}
+
