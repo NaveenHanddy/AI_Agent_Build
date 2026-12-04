@@ -9,7 +9,7 @@ All tables have id, created_at, updated_at.
 | project_members | project, user, role (owner, editor, viewer); one row per user per project; the owner also has an owner row |
 | project_requirements | project, raw_text (original, never edited), created_by |
 | requirement_versions | project, number (1, 2, ... per project), source_input, based_on (the version an edit started from), status (draft, approved), content (JSON: overview, modules, dependencies, assumptions, clarification_questions; the requirements themselves are requirement_items), created_by |
-| requirement_items | version, position, code (FR-001), type, module, title, description, priority, source, status (active, removed), acceptance_criteria |
+| requirement_items | version, position, code (FR-001), type, module, title, description, priority, source, status (active, removed), acceptance_criteria, metric, target, unit (measurable target of a non-functional item, AR-10; blank for other types and for older NFRs that still need one) |
 | srs_documents | version (one per version), markdown; saved when the version is approved |
 | agent_executions | project, agent (which agent; `requirement_analysis` in Stage 1), created_by (who started it), input, status (pending, running, succeeded, failed, cancelled, interrupted), step, state, error, prompt_version, model (provider/model), started_at, finished_at |
 | ai_model_config | provider (a name in `settings.MODEL_PROVIDERS`: openai, anthropic, gemini, groq or a custom one), model, purpose, active (at most one active row per purpose) |

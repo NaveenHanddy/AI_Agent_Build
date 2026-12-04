@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { Role } from "../api/types";
-import { apiError, fakeApi, project, USER, version } from "../test/fakeApi";
+import { apiError, fakeApi, item, project, USER, version } from "../test/fakeApi";
 import { renderApp } from "../test/render";
 
 function routes(role: Role, extra: Record<string, unknown> = {}) {
@@ -134,5 +134,53 @@ describe("reviewing a version", () => {
     await screen.findByRole("heading", { name: "Version 1" });
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Approve/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("measurable NFR targets (task 15)", () => {
+  const vague = () =>
+    version({
+      items: [
+        item(),
+        item({ code: "NFR-001", type: "non_functional", title: "Fast pages", acceptance_criteria: [], metric: "p95 page load time", target: "2", unit: "seconds" }),
+        item({ code: "NFR-002", type: "non_functional", title: "Always up", acceptance_criteria: [] }),
+      ],
+    });
+
+  it("shows targets, and marks NFRs that still need one", async () => {
+    fakeApi(routes("viewer", { "GET /versions/30": vague() }));
+    renderApp("/versions/30");
+
+    const fast = await screen.findByRole("article", { name: "NFR-001 Fast pages" });
+    expect(within(fast).getByText("p95 page load time: 2 seconds")).toBeInTheDocument();
+    const up = screen.getByRole("article", { name: "NFR-002 Always up" });
+    expect(within(up).getByText("needs a measurable target")).toBeInTheDocument();
+  });
+
+  it("blocks approval until every NFR has a target, naming the codes", async () => {
+    const api = fakeApi(routes("owner", { "GET /versions/30": vague() }));
+    renderApp("/versions/30");
+
+    const button = await screen.findByRole("button", { name: "Approve version 1" });
+    expect(button).toBeDisabled();
+    expect(screen.getByText(/need a measurable target before approval: NFR-002\./)).toBeInTheDocument();
+    expect(api.find("POST", "/versions/30/approve")).toHaveLength(0);
+  });
+
+  it("edits metric, target and unit of an NFR", async () => {
+    const api = fakeApi(routes("editor", { "GET /versions/30": vague(), "PATCH /versions/30": vague() }));
+    const { user } = renderApp("/versions/30");
+
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const up = screen.getByRole("group", { name: "NFR-002" });
+    await user.type(within(up).getByLabelText("Metric"), "monthly availability");
+    await user.type(within(up).getByLabelText("Target"), "99.9");
+    await user.type(within(up).getByLabelText("Unit"), "%");
+    expect(within(screen.getByRole("group", { name: "FR-001" })).queryByLabelText("Metric")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Changes saved.")).toBeInTheDocument();
+    const body = api.find("PATCH", "/versions/30")[0].body as any;
+    expect(body.items[2]).toMatchObject({ code: "NFR-002", metric: "monthly availability", target: "99.9", unit: "%" });
   });
 });

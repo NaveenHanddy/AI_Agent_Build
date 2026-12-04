@@ -45,6 +45,13 @@ def _item(item: RequirementItem) -> list[str]:
     ]
     if item.module:
         lines.append(f"- **Module:** {esc_inline(item.module)}")
+    if item.type == RequirementItem.Type.NON_FUNCTIONAL:
+        if item.metric and item.target:
+            # Escaped as one string: a value like "99.9" must not be read as a list number.
+            target = " ".join(part for part in (item.target, item.unit) if part)
+            lines.append(f"- **Target:** {esc_inline(f'{item.metric}: {target}')}")
+        else:
+            lines.append("- **Target:** *needs a measurable target*")
     if item.acceptance_criteria:
         lines += ["", "**Acceptance criteria**", ""]
         lines += [f"{n}. {esc_inline(c)}" for n, c in enumerate(item.acceptance_criteria, start=1)]

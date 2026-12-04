@@ -4,7 +4,7 @@ import re
 
 from ai_models.types import Message
 
-PROMPT_VERSION = "requirement-analysis-v1"
+PROMPT_VERSION = "requirement-analysis-v2"
 
 SYSTEM_PROMPT = """You are a requirements analyst. Analyse the software requirements given to you \
 and return JSON that matches the provided schema.
@@ -20,6 +20,11 @@ requirement "inferred" or list it as an assumption.
 - Ask rather than invent: list missing information as clarification questions, each with why it \
 matters. Give each question a short id such as Q1.
 - Every functional requirement has at least one testable acceptance criterion.
+- Every non-functional requirement is measurable: give a metric (what is measured, such as \
+"p95 page load time" or "monthly availability"), a target (such as "2" or "99.9") and a unit (such \
+as "seconds" or "%"). If the text states a number, use it. If it does not, propose a reasonable \
+target, mark the requirement "inferred", and add a clarification question asking the user to \
+confirm the target.
 - Placeholders such as [EMAIL_1] or [SECRET_1] replace hidden values. Keep them as they are.
 - Leave "code" empty: the application assigns requirement codes.
 - Write in clear, plain English."""

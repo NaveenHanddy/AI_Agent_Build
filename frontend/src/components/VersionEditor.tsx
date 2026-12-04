@@ -31,6 +31,9 @@ function blankItem(type: ItemType): EditableItem {
     source: "stated",
     status: "active",
     acceptance_criteria: [],
+    metric: "",
+    target: "",
+    unit: "",
   };
 }
 
@@ -168,6 +171,27 @@ export function VersionEditor({ version, onSaved, onCancel }: Props) {
                         </select>
                       </label>
                     </div>
+                    {item.type === "non_functional" && (
+                      <div className="row">
+                        <label className="inline">
+                          Metric{" "}
+                          <input
+                            value={item.metric}
+                            onChange={(e) => update(item.key, { metric: e.target.value })}
+                            maxLength={200}
+                            placeholder="p95 page load time"
+                          />
+                        </label>
+                        <label className="inline">
+                          Target{" "}
+                          <input value={item.target} onChange={(e) => update(item.key, { target: e.target.value })} maxLength={100} placeholder="2" />
+                        </label>
+                        <label className="inline">
+                          Unit{" "}
+                          <input value={item.unit} onChange={(e) => update(item.key, { unit: e.target.value })} maxLength={50} placeholder="seconds" />
+                        </label>
+                      </div>
+                    )}
                     <label>
                       Acceptance criteria (one per line)
                       <textarea

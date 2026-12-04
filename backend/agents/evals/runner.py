@@ -30,7 +30,7 @@ def _requirement_output(case: EvalCase, eval_run: AgentEvalRun, config=None) -> 
     from agents.requirement_agent.graph import MAX_ATTEMPTS, _validation_errors
     from agents.requirement_agent.masking import mask
     from agents.requirement_agent.prompts import build_messages
-    from agents.requirement_agent.schemas import AnalysisOutput
+    from agents.requirement_agent.schemas import AnalysisOutput, missing_target_errors
     from requirements.schemas import VersionData
 
     text = mask(case.text).text
@@ -60,6 +60,9 @@ def _requirement_output(case: EvalCase, eval_run: AgentEvalRun, config=None) -> 
             VersionData.model_validate(result.output.to_version_data())
         except ValidationError as exc:
             errors = _validation_errors(exc)
+            continue
+        errors = missing_target_errors(result.output)
+        if errors:
             continue
         return result.output.model_dump(), "", attempt
     return None, f"invalid output {MAX_ATTEMPTS} times: {'; '.join(errors[:3])}", MAX_ATTEMPTS

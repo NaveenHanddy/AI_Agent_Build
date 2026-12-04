@@ -29,7 +29,10 @@ CODE_PREFIXES = {
 }
 CODE_PATTERN = re.compile(r"^(FR|NFR|BR|TR)-(\d+)$")
 # Fields compared for the change summary.
-ITEM_FIELDS = ("type", "module", "title", "description", "priority", "source", "status", "acceptance_criteria")
+ITEM_FIELDS = (
+    "type", "module", "title", "description", "priority", "source", "status", "acceptance_criteria",
+    "metric", "target", "unit",
+)
 
 
 class RequirementError(Exception):
@@ -247,6 +250,11 @@ def approve_version(version: RequirementVersion, user, comment: str = "") -> Req
             raise RequirementError("This version is already approved.", status=409)
         if not locked.items.filter(status=RequirementItem.Status.ACTIVE).exists():
             raise RequirementError("A version with no active requirements cannot be approved.")
+        missing = missing_targets(locked)
+        if missing:
+            raise RequirementError(
+                f"These non-functional requirements need a measurable target: {', '.join(missing)}."
+            )
         locked.status = RequirementVersion.Status.APPROVED
         locked.save(update_fields=["status", "updated_at"])
         Approval.objects.create(
@@ -255,6 +263,17 @@ def approve_version(version: RequirementVersion, user, comment: str = "") -> Req
         SrsDocument.objects.create(version=locked, markdown=build_srs(locked))
         record("version.approved", user=user, project=project, version_id=locked.id, number=locked.number)
     return locked
+
+
+def missing_targets(version: RequirementVersion) -> list[str]:
+    """Codes of active non-functional items without a metric and target (AR-10)."""
+    return [
+        item.code
+        for item in version.items.filter(
+            status=RequirementItem.Status.ACTIVE, type=RequirementItem.Type.NON_FUNCTIONAL
+        )
+        if not (item.metric and item.target)
+    ]
 
 
 def latest_approval(version: RequirementVersion) -> Optional[Approval]:

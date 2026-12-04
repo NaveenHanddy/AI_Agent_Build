@@ -114,11 +114,15 @@ def test_asks_question_and_min_questions():
     assert not run_check(check(type="min_questions", count=2), out)[0]
 
 
-def test_nfr_measurable_needs_a_number_in_every_nfr():
-    good = output([item("Fast pages", type="non_functional", description="95% of pages load within 2 seconds.")])
-    vague = output([item("Fast pages", type="non_functional", description="Pages load quickly."), *good["requirements"]])
-    assert run_check(check(type="nfr_measurable"), good)[0]
-    assert run_check(check(type="nfr_measurable"), vague) == (False, "no number in: Fast pages")
+def test_nfr_measurable_needs_a_metric_and_target_in_every_nfr():
+    # Task 15 (prompt v2): the check looks for the metric and target fields, not a number in the text.
+    measured = {**item("Fast pages", type="non_functional"), "metric": "p95 page load time", "target": "2", "unit": "seconds"}
+    good = output([measured])
+    number_only = output([item("Speed", type="non_functional", description="95% of pages load within 2 seconds."), measured])
+    half = output([{**item("Uptime", type="non_functional"), "metric": "availability", "target": " "}])
+    assert run_check(check(type="nfr_measurable"), good) == (True, "all 1 have a target")
+    assert run_check(check(type="nfr_measurable"), number_only) == (False, "no metric and target: Speed")
+    assert not run_check(check(type="nfr_measurable"), half)[0]
     assert run_check(check(type="nfr_measurable"), output([item("A")])) == (False, "no non-functional requirements")
 
 
@@ -205,7 +209,7 @@ def test_run_scores_cases_and_saves_nothing_to_projects(fake_provider, config):
 
     run = runner.run_evals(AGENT, ["tea_shop", "hr_leave"])
 
-    assert (run.status, run.prompt_version, run.provider, run.model) == ("finished", "requirement-analysis-v1", "fake", "fake-analyst")
+    assert (run.status, run.prompt_version, run.provider, run.model) == ("finished", "requirement-analysis-v2", "fake", "fake-analyst")
     assert (run.cases_total, run.cases_passed) == (2, 1)
     results = {r["case"]: r for r in run.results}
     assert results["tea_shop"]["passed"]

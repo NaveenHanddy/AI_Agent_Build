@@ -6,6 +6,7 @@ import { api } from "../api/endpoints";
 import type { Project, Version } from "../api/types";
 import { Badge, ErrorMessage, formatDate, Loading, STATUS_TONE } from "../components/common";
 import { ItemList } from "../components/ItemList";
+import { needsTarget } from "../components/items";
 import { SrsView } from "../components/SrsView";
 import { VersionEditor } from "../components/VersionEditor";
 import { useLoad } from "../hooks/useLoad";
@@ -166,6 +167,7 @@ function ApprovePanel({ version, project, onApproved }: { version: Version; proj
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (version.status !== "draft" || project.role !== "owner" || project.status !== "active") return null;
+  const missing = version.items.filter(needsTarget).map((i) => i.code);
 
   async function approve() {
     setBusy(true);
@@ -183,12 +185,17 @@ function ApprovePanel({ version, project, onApproved }: { version: Version; proj
     <section className="card form">
       <h2>Approve this version</h2>
       <p className="muted">Approval makes version {version.number} read-only and saves its SRS document.</p>
+      {missing.length > 0 && (
+        <p className="notice" role="status">
+          These non-functional requirements need a measurable target before approval: {missing.join(", ")}. Edit the version to add them.
+        </p>
+      )}
       <label>
         Comment (optional)
         <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} maxLength={5000} />
       </label>
       <ErrorMessage message={error} />
-      <button type="button" onClick={() => void approve()} disabled={busy}>
+      <button type="button" onClick={() => void approve()} disabled={busy || missing.length > 0}>
         Approve version {version.number}
       </button>
     </section>

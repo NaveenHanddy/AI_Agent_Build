@@ -50,8 +50,21 @@ class ItemData(_Strict):
     source: Literal["stated", "inferred"]
     status: Literal["active", "removed"] = "active"
     acceptance_criteria: list[str] = Field(default_factory=list, max_length=50)
+    # Measurable target (AR-10): only for non_functional items; metric and target come together.
+    metric: str = Field(default="", max_length=200)
+    target: str = Field(default="", max_length=100)
+    unit: str = Field(default="", max_length=50)
 
     _title = field_validator("title", "description")(_strip_nonblank)
+
+    @field_validator("metric", "target", "unit")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return " ".join(value.split())
+
+    @property
+    def has_target(self) -> bool:
+        return bool(self.metric and self.target)
 
     @field_validator("acceptance_criteria")
     @classmethod
@@ -67,6 +80,15 @@ class ItemData(_Strict):
     def _functional_needs_criteria(self):
         if self.type == "functional" and self.status == "active" and not self.acceptance_criteria:
             raise ValueError("an active functional requirement needs at least one acceptance criterion")
+        return self
+
+    @model_validator(mode="after")
+    def _target_fields(self):
+        if self.type != "non_functional":
+            # Only non-functional requirements have targets; values left from a type change are dropped.
+            self.metric = self.target = self.unit = ""
+        elif bool(self.metric) != bool(self.target):
+            raise ValueError("a measurable target needs both a metric and a target value")
         return self
 
 

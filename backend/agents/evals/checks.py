@@ -1,10 +1,8 @@
 """Deterministic checks on an agent's output. No model judges another model here."""
 import json
-import re
 
 from agents.evals.cases import CheckSpec
 
-_NUMBER = re.compile(r"\d")
 
 
 def _active(output: dict, item_type=None) -> list[dict]:
@@ -54,11 +52,13 @@ def run_check(check: CheckSpec, output: dict) -> tuple[bool, str]:
         return n >= check.count, f"{n} questions, at least {check.count} expected"
 
     if check.type == "nfr_measurable":
+        # Since prompt v2 (task 15): every active NFR has a metric and a target. Under prompt v1
+        # this check looked for a number in the text instead, so scores before v2 aren't comparable.
         nfrs = _active(output, "non_functional")
         if not nfrs:
             return False, "no non-functional requirements"
-        vague = [item["title"] for item in nfrs if not _NUMBER.search(_text(item))]
-        return not vague, f"no number in: {', '.join(vague[:3])}" if vague else f"all {len(nfrs)} state a number"
+        vague = [item["title"] for item in nfrs if not (item.get("metric", "").strip() and item.get("target", "").strip())]
+        return not vague, f"no metric and target: {', '.join(vague[:3])}" if vague else f"all {len(nfrs)} have a target"
 
     if check.type == "not_in_output":
         dumped = json.dumps(output, ensure_ascii=False).lower()

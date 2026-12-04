@@ -24,6 +24,9 @@ class AnalysisRequirement(_Lenient):
     priority: Literal["must", "should", "could"]
     source: Literal["stated", "inferred"]
     acceptance_criteria: list[str] = Field(default_factory=list)
+    metric: str = Field(default="", description="Non-functional only: what is measured, e.g. 'p95 page load time'.")
+    target: str = Field(default="", description="Non-functional only: the value to meet, e.g. '2' or '99.9'.")
+    unit: str = Field(default="", description="Non-functional only: the unit, e.g. 'seconds' or '%'.")
 
 
 class AnalysisQuestion(_Lenient):
@@ -52,3 +55,12 @@ class AnalysisOutput(_Lenient):
             },
             "items": [r.model_dump(exclude={"code"}) for r in self.requirements],
         }
+
+
+def missing_target_errors(output: "AnalysisOutput") -> list[str]:
+    """Prompt v2 rule: every non-functional requirement has a metric and a target."""
+    return [
+        f"requirements.{n}: non-functional requirement '{r.title}' needs a metric and a target"
+        for n, r in enumerate(output.requirements)
+        if r.type == "non_functional" and not (r.metric.strip() and r.target.strip())
+    ]

@@ -29,6 +29,9 @@ class ItemOut(Schema):
     source: str
     status: str
     acceptance_criteria: list[str]
+    metric: str
+    target: str
+    unit: str
 
 
 class VersionSummaryOut(Schema):

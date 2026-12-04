@@ -114,7 +114,7 @@ def test_start_runs_analysis_and_status_reports_result(api_for, fake_provider, c
     assert status["step"] == "save"
     assert status["error"] == ""
     assert status["model"] == "fake/fake-analyst"
-    assert status["prompt_version"] == "requirement-analysis-v1"
+    assert status["prompt_version"] == "requirement-analysis-v2"
     assert (status["model_calls"], status["input_tokens"], status["output_tokens"]) == (1, 300, 120)
     assert status["started_at"] and status["finished_at"]
     assert version.created_by == editor

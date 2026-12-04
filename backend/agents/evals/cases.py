@@ -22,7 +22,7 @@ class CheckSpec(BaseModel):
     - inferred: keywords (every matching item must be source "inferred")
     - asks_question: keywords, optional include_assumptions
     - min_questions: count
-    - nfr_measurable: none (every active non-functional item states a number)
+    - nfr_measurable: none (every active non-functional item has a metric and a target)
     - not_in_output: values (none may appear anywhere in the output)
     """
 

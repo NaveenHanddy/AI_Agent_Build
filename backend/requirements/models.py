@@ -101,6 +101,11 @@ class RequirementItem(TimeStampedModel):
     source = models.CharField(max_length=10, choices=Source.choices)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     acceptance_criteria = models.JSONField(default=list)
+    # Measurable target of a non-functional requirement (AR-10), e.g. "p95 page load time", "2",
+    # "seconds". Blank for other types, and for older NFRs that still need a target.
+    metric = models.CharField(max_length=200, blank=True, default="")
+    target = models.CharField(max_length=100, blank=True, default="")
+    unit = models.CharField(max_length=50, blank=True, default="")
 
     class Meta:
         db_table = "requirement_items"

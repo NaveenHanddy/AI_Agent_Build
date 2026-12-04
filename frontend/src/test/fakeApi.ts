@@ -87,6 +87,9 @@ export function item(overrides: Partial<Item> = {}): Item {
     source: "stated",
     status: "active",
     acceptance_criteria: ["Given valid details, when they log in, then they see their account."],
+    metric: "",
+    target: "",
+    unit: "",
     ...overrides,
   };
 }
@@ -108,7 +111,7 @@ export function version(overrides: Partial<Version> = {}): Version {
       assumptions: ["Cards only"],
       clarification_questions: [],
     },
-    items: [item(), item({ code: "FR-002", title: "Pay", source: "inferred" }), item({ code: "NFR-001", type: "non_functional", title: "Fast pages", acceptance_criteria: [] })],
+    items: [item(), item({ code: "FR-002", title: "Pay", source: "inferred" }), item({ code: "NFR-001", type: "non_functional", title: "Fast pages", acceptance_criteria: [], metric: "p95 page load time", target: "2", unit: "seconds" })],
     created_by: { id: 1, username: "olivia" },
     created_at: "2026-12-03T10:00:00Z",
     updated_at: "2026-12-03T10:00:00.123Z",

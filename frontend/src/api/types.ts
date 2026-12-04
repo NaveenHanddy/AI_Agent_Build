@@ -50,6 +50,10 @@ export interface Item {
   source: "stated" | "inferred";
   status: "active" | "removed";
   acceptance_criteria: string[];
+  /** Measurable target of a non-functional requirement; empty for other types. */
+  metric: string;
+  target: string;
+  unit: string;
 }
 
 /** An item as sent in an edit: new items have no code yet. */

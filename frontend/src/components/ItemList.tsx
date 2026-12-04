@@ -1,6 +1,6 @@
 import type { Item } from "../api/types";
 import { Badge } from "./common";
-import { TYPE_LABELS } from "./items";
+import { formatTarget, TYPE_LABELS } from "./items";
 
 function ItemCard({ item, changed }: { item: Item; changed: boolean }) {
   return (
@@ -18,6 +18,16 @@ function ItemCard({ item, changed }: { item: Item; changed: boolean }) {
       </header>
       {item.module && <p className="muted">Module: {item.module}</p>}
       <p className="pre-line">{item.description}</p>
+      {item.type === "non_functional" &&
+        (item.metric && item.target ? (
+          <p>
+            <span className="label">Target:</span> {formatTarget(item)}
+          </p>
+        ) : (
+          <p>
+            <Badge tone="warn">needs a measurable target</Badge>
+          </p>
+        ))}
       {item.acceptance_criteria.length > 0 && (
         <>
           <p className="label">Acceptance criteria</p>

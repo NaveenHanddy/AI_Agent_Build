@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from agents.requirement_agent.masking import mask
 from agents.requirement_agent.prompts import build_messages
-from agents.requirement_agent.schemas import AnalysisOutput
+from agents.requirement_agent.schemas import AnalysisOutput, missing_target_errors
 from ai_models import service
 from ai_models.errors import ModelError, ModelOutputError
 from ai_models.models import PURPOSE_REQUIREMENT_ANALYSIS, AIModelUsage
@@ -134,6 +134,9 @@ def build_graph(
             VersionData.model_validate(output.to_version_data())
         except ValidationError as exc:
             return {"output": None, "errors": _validation_errors(exc)}
+        missing = missing_target_errors(output)
+        if missing:
+            return {"output": None, "errors": missing}
         return {"errors": []}
 
     @node("save")

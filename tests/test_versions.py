@@ -23,8 +23,11 @@ CONTENT = {
 def item(title="Log in", type="functional", code=None, module="Accounts", criteria=(CRITERION,), **extra):
     data = {
         "type": type, "module": module, "title": title, "description": f"{title} description.",
-        "priority": "must", "source": "stated", "acceptance_criteria": list(criteria), **extra,
+        "priority": "must", "source": "stated", "acceptance_criteria": list(criteria),
     }
+    if type == "non_functional":
+        data.update(metric="p95 page load time", target="2", unit="seconds")  # task 15: NFRs are measurable
+    data.update(extra)
     if code:
         data["code"] = code
     return data
@@ -430,3 +433,86 @@ def test_analysis_versions_have_no_change_summary(api_for, draft, viewer):
     body = api_for(viewer).get(f"/api/versions/{draft.id}").json()
 
     assert body["based_on_id"] is None and body["changes"] is None and body["approval"] is None
+
+
+# --- Measurable NFR targets (task 15, AR-10) --------------------------------------------------
+
+
+def nfr(title="Fast", code=None, **targets):
+    data = item(title, type="non_functional", code=code, criteria=())
+    for field in ("metric", "target", "unit"):
+        data.pop(field)
+    return {**data, **targets}
+
+
+def test_nfr_targets_are_saved_shown_and_put_in_the_srs(api_for, draft, editor, owner):
+    body = edit(api_for(editor), draft, [
+        item("Log in", code="FR-001"),
+        nfr(code="NFR-001", metric="  p95   page load time ", target="2", unit="seconds"),
+        nfr("Uptime", metric="monthly availability", target="99.9", unit="%"),
+    ]).json()
+
+    fast, uptime = [i for i in body["items"] if i["type"] == "non_functional"]
+    assert (fast["metric"], fast["target"], fast["unit"]) == ("p95 page load time", "2", "seconds")
+    assert approve(api_for(owner), draft).status_code == 200
+    md = api_for(owner).get(f"/api/versions/{draft.id}/srs").json()["markdown"]
+    assert "- **Target:** p95 page load time: 2 seconds" in md
+    assert "- **Target:** monthly availability: 99.9 %" in md
+
+
+@pytest.mark.parametrize("targets", [
+    {"metric": "p95 page load time"},
+    {"target": "2", "unit": "seconds"},
+    {"metric": "   ", "target": "2"},
+    {"metric": "x" * 201, "target": "2"},
+], ids=["metric-only", "target-only", "blank-metric", "metric-too-long"])
+def test_half_a_target_is_rejected(api_for, draft, editor, targets):
+    before = items_of(draft)
+
+    response = edit(api_for(editor), draft, [item("Log in", code="FR-001"), nfr(code="NFR-001", **targets)])
+
+    assert response.status_code == 422
+    draft.refresh_from_db()
+    assert items_of(draft) == before
+
+
+def test_targets_are_dropped_from_other_types(api_for, draft, editor):
+    body = edit(api_for(editor), draft, [
+        item("Log in", code="FR-001", metric="logins per second", target="50", unit="/s"),
+        nfr(code="NFR-001", metric="page load time", target="2"),
+    ]).json()
+
+    login = body["items"][0]
+    assert (login["metric"], login["target"], login["unit"]) == ("", "", "")
+
+
+def test_nfr_without_a_target_can_be_saved_but_not_approved(api_for, draft, editor, owner):
+    response = edit(api_for(editor), draft, [
+        item("Log in", code="FR-001"),
+        nfr(code="NFR-001"),
+        nfr("Uptime"),
+        nfr("Removed one", status="removed", code="FR-002", type="non_functional"),
+    ])
+    assert response.status_code == 200, response.json()
+
+    md = api_for(owner).get(f"/api/versions/{draft.id}/srs").json()["markdown"]
+    assert "*needs a measurable target*" in md
+
+    response = approve(api_for(owner), draft)
+    assert response.status_code == 422
+    message = response.json()["error"]["message"]
+    assert "need a measurable target: NFR-001, NFR-002." in message
+    draft.refresh_from_db()
+    assert draft.status == "draft" and not Approval.objects.exists()
+
+
+def test_target_changes_count_in_the_change_summary(api_for, draft, owner, editor):
+    approve(api_for(owner), draft)
+    v2 = edit(api_for(editor), draft, [
+        item("Log in", code="FR-001"),
+        item("Pay", code="FR-002"),
+        item("Fast", type="non_functional", code="NFR-001", criteria=(), target="1"),
+    ]).json()
+
+    detail = api_for(owner).get(f"/api/versions/{v2['id']}").json()
+    assert detail["changes"]["changed"] == ["NFR-001"]

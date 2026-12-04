@@ -46,6 +46,9 @@ def good_output(**overrides):
                 "priority": "must",
                 "source": "inferred",
                 "acceptance_criteria": [],
+                "metric": "card numbers stored by the shop",
+                "target": "0",
+                "unit": "",
             },
         ],
         "dependencies": ["Payment provider"],
@@ -428,3 +431,37 @@ def test_build_messages_adds_errors_only_on_retry():
 
     assert len(first) == 2
     assert len(retry) == 3 and "count: Field required" in retry[-1].content
+
+
+# --- Measurable NFR targets (task 15, prompt v2) ------------------------------------------------
+
+
+def test_prompt_v2_asks_for_measurable_targets():
+    system = build_messages("Made-up text.", [])[0].content
+
+    assert PROMPT_VERSION == "requirement-analysis-v2"
+    assert "metric" in system and "target" in system and "confirm the target" in system
+
+
+def test_nfr_without_a_target_is_retried_with_the_problem(fake_provider, config, project, owner):
+    vague = good_output()
+    vague["requirements"][1].update(metric="", target="", unit="")
+    fake_provider.add_json(vague).add_json(good_output())
+
+    execution = run_requirement_analysis(start(project, owner))
+
+    assert execution.status == "succeeded"
+    assert "'Secure payments' needs a metric and a target" in fake_provider.calls[1].messages[-1].content
+    nfr = RequirementVersion.objects.get().items.get(type="non_functional")
+    assert (nfr.code, nfr.metric, nfr.target) == ("NFR-001", "card numbers stored by the shop", "0")
+
+
+def test_nfr_without_a_target_twice_fails_and_saves_nothing(fake_provider, config, project, owner):
+    vague = good_output()
+    vague["requirements"][1].update(metric="page speed", target="")
+    fake_provider.add_json(vague).add_json(vague)
+
+    execution = run_requirement_analysis(start(project, owner))
+
+    assert execution.status == "failed"
+    assert not RequirementVersion.objects.exists()
