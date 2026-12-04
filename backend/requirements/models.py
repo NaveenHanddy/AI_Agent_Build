@@ -1,0 +1,106 @@
+from django.conf import settings
+from django.db import models
+
+from common.models import TimeStampedModel
+
+
+class ProjectRequirement(TimeStampedModel):
+    """Raw requirement text exactly as submitted. Never edited (docs/DATA_MODEL.md)."""
+
+    project = models.ForeignKey(
+        "projects.Project", on_delete=models.CASCADE, related_name="requirements"
+    )
+    raw_text = models.TextField()
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        db_table = "project_requirements"
+        ordering = ["-created_at", "-id"]
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None and ProjectRequirement.objects.filter(pk=self.pk).exists():
+            raise ValueError("Submitted requirement text is never edited.")
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"Requirement input {self.pk} for project {self.project_id}"
+
+
+class RequirementVersion(TimeStampedModel):
+    """A numbered set of requirements for a project. Approved versions are read-only."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft"
+        APPROVED = "approved"
+
+    project = models.ForeignKey(
+        "projects.Project", on_delete=models.CASCADE, related_name="requirement_versions"
+    )
+    number = models.PositiveIntegerField()
+    source_input = models.ForeignKey(
+        ProjectRequirement, on_delete=models.PROTECT, related_name="versions"
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    # Everything the analysis produced except the requirements themselves, which are
+    # stored as RequirementItem rows: overview, modules, dependencies, assumptions,
+    # clarification_questions (requirements.schemas.VersionContent).
+    content = models.JSONField(default=dict)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        db_table = "requirement_versions"
+        ordering = ["-number"]
+        constraints = [
+            models.UniqueConstraint(fields=["project", "number"], name="requirement_versions_unique_number"),
+        ]
+
+    def __str__(self) -> str:
+        return f"Project {self.project_id} v{self.number} ({self.status})"
+
+
+class RequirementItem(TimeStampedModel):
+    class Type(models.TextChoices):
+        FUNCTIONAL = "functional"
+        NON_FUNCTIONAL = "non_functional"
+        BUSINESS_RULE = "business_rule"
+        TECHNICAL = "technical"
+
+    class Priority(models.TextChoices):
+        MUST = "must"
+        SHOULD = "should"
+        COULD = "could"
+
+    class Source(models.TextChoices):
+        STATED = "stated"
+        INFERRED = "inferred"
+
+    class Status(models.TextChoices):
+        ACTIVE = "active"
+        REMOVED = "removed"  # Dropped in this version; kept so the change and its code stay visible.
+
+    version = models.ForeignKey(RequirementVersion, on_delete=models.CASCADE, related_name="items")
+    position = models.PositiveIntegerField()
+    code = models.CharField(max_length=20)
+    type = models.CharField(max_length=20, choices=Type.choices)
+    module = models.CharField(max_length=200, blank=True, default="")
+    title = models.CharField(max_length=300)
+    description = models.TextField()
+    priority = models.CharField(max_length=10, choices=Priority.choices)
+    source = models.CharField(max_length=10, choices=Source.choices)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    acceptance_criteria = models.JSONField(default=list)
+
+    class Meta:
+        db_table = "requirement_items"
+        ordering = ["position"]
+        constraints = [
+            models.UniqueConstraint(fields=["version", "code"], name="requirement_items_unique_code"),
+            models.UniqueConstraint(fields=["version", "position"], name="requirement_items_unique_position"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.code} {self.title}"

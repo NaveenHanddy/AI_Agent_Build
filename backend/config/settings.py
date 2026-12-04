@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "projects",
     "agents",
     "ai_models",
+    "requirements",
 ]
 
 MIDDLEWARE = [
@@ -97,6 +98,11 @@ if AI_MODEL_TIMEOUT_SECONDS <= 0:
 AI_MODEL_MAX_RETRIES = env.int("AI_MODEL_MAX_RETRIES", default=3)
 if AI_MODEL_MAX_RETRIES < 0:
     raise ImproperlyConfigured("AI_MODEL_MAX_RETRIES must not be negative.")
+
+# Largest requirement text accepted, in characters (docs/SECURITY.md: limit input size).
+REQUIREMENT_MAX_CHARS = env.int("REQUIREMENT_MAX_CHARS", default=50000)
+if REQUIREMENT_MAX_CHARS <= 0:
+    raise ImproperlyConfigured("REQUIREMENT_MAX_CHARS must be positive.")
 
 # Session authentication with CSRF protection (docs/ARCHITECTURE.md).
 SESSION_COOKIE_HTTPONLY = True

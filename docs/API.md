@@ -58,3 +58,15 @@ Rules:
 - An archived project is read-only: only the owner can change `status` back to `active` (optionally with name or description in the same request).
 - Deleting projects is not in Stage 1.
 - Backend code reads project data only through `projects.access` (`projects_for_user`, `get_membership`).
+
+## Requirements and versions
+| Endpoint | Role | Body | Success | Errors |
+|---|---|---|---|---|
+| POST /projects/{id}/requirements | editor | `{text}` | 201 `{id, project_id, text, created_by, created_at}` | 403, 404, 409 (archived project), 422 (blank or longer than `REQUIREMENT_MAX_CHARS`, default 50000) |
+| GET /projects/{id}/versions | viewer | none | 200 list, newest first: `{id, project_id, number, status, source_input_id, item_count, created_by, created_at, updated_at}`; `item_count` counts active items | 404 |
+| GET /versions/{id} | viewer of its project | none | 200 version with `content` and `items` in order | 404 |
+
+Version: `{"id", "project_id", "number", "status": "draft"|"approved", "source_input_id", "content": {overview, modules, dependencies, assumptions, clarification_questions}, "items": [...], "created_by", "created_at", "updated_at"}`.
+Item: `{"code", "type", "module", "title", "description", "priority", "source", "status": "active"|"removed", "acceptance_criteria": [...]}`.
+
+Requirement text is stored exactly as sent and never edited. Versions are created by the analysis (task 7) and by editing (task 9), not through this API. Editing and approving versions come in task 9.
