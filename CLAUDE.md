@@ -32,5 +32,6 @@ Update this list as the project is set up.
 - Setup: `python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt`
 - Activate: `source .venv/bin/activate`
 - Migrate: `python backend/manage.py migrate`
+- Model config: `python backend/manage.py seed_model_config` (uses `OPENAI_MODEL`; safe to rerun)
 - Tests: `pytest` (DB user needs CREATEDB to create the test database)
 - Server: `python backend/manage.py runserver` (health check: `GET /api/health`, API docs: `/api/docs`)

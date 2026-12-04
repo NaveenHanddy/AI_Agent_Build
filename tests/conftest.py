@@ -68,3 +68,14 @@ def make_user(db):
 def api_for(db):
     """api_for(user) returns an ApiClient logged in as that user; api_for(None) is anonymous."""
     return ApiClient
+
+
+@pytest.fixture(autouse=True)
+def fake_provider(monkeypatch):
+    """Every test gets a provider registry holding only the fake provider: no real model calls."""
+    from ai_models import registry
+    from ai_models.providers.fake import FakeProvider
+
+    fake = FakeProvider()
+    monkeypatch.setattr(registry, "PROVIDERS", {"fake": fake})
+    return fake

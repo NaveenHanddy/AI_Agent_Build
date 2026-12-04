@@ -11,12 +11,13 @@ All tables have id, created_at, updated_at.
 | requirement_items | version, code (FR-001), type, title, description, priority, source, status, acceptance_criteria |
 | srs_documents | version, markdown |
 | agent_executions | project, input, status, step, state, error, prompt_version, model, started_at, finished_at |
-| ai_model_config | provider, model, purpose, active |
-| ai_model_usage | execution, model, input_tokens, output_tokens, duration_ms |
+| ai_model_config | provider, model, purpose, active (at most one active row per purpose) |
+| ai_model_usage | execution, provider, model, purpose, input_tokens, output_tokens, duration_ms, status (success, error), error_code; one row per model call, failures included |
 | approvals | version, user, decision, comment |
 | audit_logs | user, project, action, details |
 
 ## Rules
+- Cost tracking is deferred: Stage 1 records tokens only, no prices or costs.
 - An approved version is read-only. Editing it creates a new draft.
 - Item codes stay the same across versions and are never reused.
 

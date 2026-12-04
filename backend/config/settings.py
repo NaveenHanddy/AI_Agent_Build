@@ -32,6 +32,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "accounts",
     "projects",
+    "agents",
+    "ai_models",
 ]
 
 MIDDLEWARE = [
@@ -84,6 +86,13 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Model interface (backend/ai_models). Model names come from the ai_model_config table;
+# OPENAI_MODEL is only the default for `manage.py seed_model_config`.
+OPENAI_MODEL = env("OPENAI_MODEL", default="")
+AI_MODEL_TIMEOUT_SECONDS = env.int("AI_MODEL_TIMEOUT_SECONDS", default=60)
+if AI_MODEL_TIMEOUT_SECONDS <= 0:
+    raise ImproperlyConfigured("AI_MODEL_TIMEOUT_SECONDS must be positive.")
 
 # Session authentication with CSRF protection (docs/ARCHITECTURE.md).
 SESSION_COOKIE_HTTPONLY = True
