@@ -1,4 +1,5 @@
-# Stage 1 API (prefix /api)
+# API (prefix /api)
+Stage 1 endpoints are built. Stage 2 endpoints (end of this file) are planned; each task builds its own.
 | Method and path | Purpose |
 |---|---|
 | GET /auth/csrf | Set the CSRF cookie |
@@ -103,3 +104,28 @@ Run: `{"id", "project_id", "status", "step", "error", "source_input_id", "versio
 | GET /projects/{id}/audit?before= | owner | none | 200 `{entries: [{id, action, user, details, created_at}], next_before}`; newest first, 100 per page; pass `before=<next_before>` for the next page (`next_before` is null on the last page) | 403 (editor, viewer), 404, 422 (`before` < 1) |
 
 Actions and their details are listed in docs/DATA_MODEL.md. Account events (register, login, logout) have no project and are visible only in the Django admin, which is read-only for audit logs.
+
+## Stage 2 (planned)
+Same rules as Stage 1: session and CSRF, the error shape, 404 for projects the user can't access, 403 for a role that's too low, and 409 for archived projects.
+
+| Endpoint | Role | Task | Purpose |
+|---|---|---|---|
+| POST /projects/{id}/requirement-files | editor | 16 | Multipart upload (`file`): PDF, DOCX, Markdown or text, at most `REQUIREMENT_FILE_MAX_BYTES` (10 MB). Returns 201 `{file, requirement}` with the extracted text saved as a requirement input. 415 for other types, 413 if too large, 422 if no text could be extracted or it is longer than `REQUIREMENT_MAX_CHARS`. |
+| GET /projects/{id}/requirement-files | viewer | 16 | List uploads |
+| GET /requirement-files/{id}/download | viewer | 16 | The original file, as an attachment |
+| GET /versions/{id}/export?format=docx\|pdf | viewer | 17 | The SRS as a document. A draft's export is watermarked. |
+| GET, POST /projects/{id}/context | viewer, editor | 18 | List and add context entries (standards, technology) |
+| PATCH, DELETE /context/{id} | editor | 18 | Change, deactivate |
+| POST /projects/{id}/workflows | editor | 19 | `{template: "design", requirement_version_id}` returns 202 with the workflow run. 409 if one is active or the requirement version isn't the latest approved. |
+| GET /projects/{id}/workflows | viewer | 19 | List runs, newest first |
+| GET /workflows/{id} | viewer | 19 | The run with its tasks, their statuses, errors, and the design version each one produced |
+| POST /workflows/{id}/cancel | editor | 19 | 200 |
+| POST /workflows/{id}/resume | editor | 19 | 202; failed, cancelled or interrupted tasks run again |
+| GET /projects/{id}/approvals | viewer | 19 | Approval history of every kind |
+| GET /projects/{id}/designs?kind= | viewer | 20, 21 | Design versions, newest first |
+| GET, PATCH /designs/{id} | viewer, editor | 20, 21 | Read; edit (the same rules as PATCH /versions/{id}: 200 in place, 201 new draft, 409 on a stale `updated_at`) |
+| POST /designs/{id}/approve, /designs/{id}/reject | owner | 19–21 | `{comment}`; approving releases the workflow gate, rejecting cancels the workflow |
+| GET /designs/{id}/sql | viewer | 21 | The DDL script (database designs only), as an attachment |
+| POST /projects/{id}/workflows with `template: "design_update"` | editor | 22 | Update only the stale sections after a new requirement version is approved |
+
+Evaluation runs (task 14) have no HTTP API: they run with `manage.py run_agent_evals` and can be read in the admin.

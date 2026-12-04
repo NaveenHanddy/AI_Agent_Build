@@ -8,6 +8,7 @@ file input, SRS export, measurable NFRs, agent evals, project context, orchestra
 - docs/TASKS.md: what to build next. Do one task at a time.
 - docs/ARCHITECTURE.md, docs/DATA_MODEL.md, docs/API.md
 - docs/REQUIREMENT_AGENT.md: before touching agent code
+- docs/DESIGN_AGENTS.md: before touching the architecture or database agents
 - docs/SECURITY.md, docs/TESTING.md
 - docs/SRS.md: full product scope; section 16 overrides earlier sections. Open only the parts you need.
 

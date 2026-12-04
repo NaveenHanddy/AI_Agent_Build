@@ -1,4 +1,5 @@
-# Stage 1 data model
+# Data model
+Stage 1 tables are built. Stage 2 tables (below) are the design for tasks 14–22; each task builds its own, and may adjust details in its plan.
 All tables have id, created_at, updated_at.
 
 | Table | Key fields |
@@ -44,5 +45,29 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 | version.edited, version.approved | actor | `version_id`, `number` |
 | version.draft_created | actor | `version_id`, `number`, `based_on_number` (an edit of an approved version) |
 
+## Stage 2 tables (planned)
+| Table | Task | Key fields |
+|---|---|---|
+| agent_eval_runs | 14 | agent, prompt_version, provider, model, started_by, status, cases_total, cases_passed, results (JSON: per case, each check's name, result and detail), input_tokens, output_tokens. Not tied to a project. |
+| requirement_items (new fields) | 15 | metric, target, unit (blank except for non_functional) |
+| requirement_files | 16 | project, uploaded_by, original_name (display only, never used as a path), content_type (detected from the bytes), size_bytes, sha256, storage_path (generated: `<project_id>/<uuid>`), status (extracted, failed), error, extracted_input (project_requirements, set when extraction succeeds) |
+| project_context | 18 | project, kind (requirements, architecture_decision, standard, technology), title, content, source_requirement_version or source_design_version (null for entries people write), active, created_by |
+| agent_executions (new field) | 18 | input_hash: sha256 of the agent's assembled input (source version ids, context, prompt version, model) |
+| workflow_runs | 19 | project, template (`design`, `design_update`), status (pending, running, waiting_approval, succeeded, failed, cancelled), input (JSON: requirement_version_id, and for `design_update` the changed codes), created_by, started_at, finished_at, error |
+| agent_tasks | 19 | workflow_run, key (unique per run, e.g. `architecture`), kind (agent, approval_gate), agent (registry name; blank for gates), depends_on (list of keys), status (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), attempts, max_attempts (default 2), execution (latest agent_executions row), output (JSON: design_version_id), error |
+| design_versions | 20, 21 | project, kind (architecture, database), number (1, 2, ... per project and kind), status (draft, approved), based_on (same kind), requirement_version (the approved one it was made from), architecture_version (for kind database: the approved architecture used), content (JSON, validated by the kind's schema in docs/DESIGN_AGENTS.md), stale_sections (JSON: section id, reason, requirement codes), execution (the run that produced it; null for an edit), created_by |
+| approvals (changed) | 19 | kind (requirement, architecture, database), decision (approved, rejected), comment, user, and exactly one subject: requirement_version or design_version. Stage 1 rows become kind `requirement`. |
+| ai_model_usage (new field) | 14 | eval_run (set instead of execution for evaluation calls) |
+
+## Stage 2 rules (planned)
+- **Design versions** follow the requirement-version rules: an approved one is read-only, editing it creates a new draft based on it, and a draft is edited in place. Section ids (CMP-, INT-, INF-, DEC-, ENT-, TBL-) are assigned by the application, kept across versions and never reused.
+- **Approval scope.** A design version is approved only if its requirement version (and, for a database design, its architecture version) is still the latest approved one. Otherwise it's stale and must be updated first (task 22).
+- **Approvals table check:** `approvals` has a database check that exactly one subject is set and that it matches `kind`. Only the project owner approves or rejects. Rejecting a design version cancels the workflow that is waiting on it.
+- **Workflows:** one workflow run per project may be pending, running or waiting for approval. An analysis run (Stage 1) and a workflow may not run at the same time.
+- **Measurable NFRs (AR-10):** an analysis with prompt v2 must give every active non_functional item a metric and a target. Older versions stay valid. An NFR without a target is shown as "needs a target", and the version can't be approved until every active NFR has one.
+- **Project context** is written automatically when a requirement or design version is approved (its summary and decisions), and by editors (standards, technology). Editing a context entry never changes the version it came from.
+- **Uploads** are kept after extraction, and are deleted only with their project.
+- **Exports** (DOCX, PDF) are built when requested from the frozen SRS and not stored.
+
 ## Later stages
-Permissions, workflow runs and checkpoints, architecture documents, repositories, defects, skills, agent-skill links, tools, test cases and results, reviews, security reports, deployments.
+Permissions, repositories, defects, skills, agent-skill links, tools, test cases and results, reviews, security reports, deployments.
