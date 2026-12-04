@@ -4,6 +4,7 @@
 - Viewers cannot edit; only owners approve or archive.
 - Requirement text is untrusted: no tool use or code execution from it.
 - Mask keys, passwords, tokens and personal identifiers before sending text to a cloud model (`agents/requirement_agent/masking.py`; what it covers is in docs/REQUIREMENT_AGENT.md). Masking is pattern-based: review what it misses before sending real customer data.
+- Model platforms (task 14b): masked requirement text goes only to the provider chosen in `ai_model_config` or for an eval run. Each platform's key is read from the environment, never stored or logged, and error messages and logs never include response bodies. Base URLs must be https.
 - LangSmith tracing is forced off in settings so run data is never uploaded.
 - Limit input size, tokens per run, retries and run time.
 - Escape all model output in the UI.

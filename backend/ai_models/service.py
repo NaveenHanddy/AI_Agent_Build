@@ -54,6 +54,7 @@ def generate(
     execution=None,
     eval_run=None,
     timeout: Optional[float] = None,
+    config: Optional[AIModelConfig] = None,
 ) -> ModelResult[T]:
     """Call the model configured for `purpose` and validate its output against `schema`.
 
@@ -63,11 +64,12 @@ def generate(
     ai_models.errors.ModelError on failure.
 
     Usage is recorded against `execution` (an agent run) or `eval_run` (an evaluation run,
-    docs/TESTING.md): exactly one must be given.
+    docs/TESTING.md): exactly one must be given. `config` overrides the active configuration
+    (evaluation runs use it to compare models without changing what real runs use).
     """
     if (execution is None) == (eval_run is None):
         raise ValueError("Pass exactly one of execution or eval_run.")
-    config = get_active_config(purpose)
+    config = config or get_active_config(purpose)
     provider = get_provider(config.provider)
     timeout = timeout if timeout is not None else settings.AI_MODEL_TIMEOUT_SECONDS
     max_retries = settings.AI_MODEL_MAX_RETRIES

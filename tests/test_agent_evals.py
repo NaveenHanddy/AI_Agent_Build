@@ -287,7 +287,7 @@ def test_secrets_never_reach_the_model(fake_provider, config):
 
 
 def test_crash_marks_the_run_failed(fake_provider, config, monkeypatch):
-    def boom(case, eval_run):
+    def boom(case, eval_run, config=None):
         raise RuntimeError("boom")
 
     monkeypatch.setitem(runner.EVAL_AGENTS, AGENT, (lambda: "v-test", "requirement_analysis", boom))

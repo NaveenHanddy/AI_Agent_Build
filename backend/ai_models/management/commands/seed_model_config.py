@@ -7,20 +7,25 @@ from ai_models.models import PURPOSE_REQUIREMENT_ANALYSIS, PURPOSES, AIModelConf
 
 
 class Command(BaseCommand):
-    help = "Configure the active model for a purpose (default: requirement_analysis from OPENAI_MODEL)."
+    help = "Configure the active model for a purpose (defaults: AI_PROVIDER and AI_MODEL, or OPENAI_MODEL)."
 
     def add_arguments(self, parser):
         parser.add_argument("--purpose", default=PURPOSE_REQUIREMENT_ANALYSIS, choices=PURPOSES)
-        parser.add_argument("--provider", default="openai")
-        parser.add_argument("--model", default=None, help="Defaults to the OPENAI_MODEL setting.")
+        parser.add_argument("--provider", default=None, help="Defaults to AI_PROVIDER (openai).")
+        parser.add_argument("--model", default=None, help="Defaults to AI_MODEL, or OPENAI_MODEL for openai.")
 
     def handle(self, *args, purpose, provider, model, **options):
-        model = (model if model is not None else settings.OPENAI_MODEL).strip()
-        provider = provider.strip()
-        if not model:
-            raise CommandError("No model name given. Set OPENAI_MODEL in .env or pass --model.")
+        provider = (provider if provider is not None else settings.AI_PROVIDER).strip().lower()
         if not provider:
             raise CommandError("--provider must not be empty.")
+        if provider not in settings.MODEL_PROVIDERS:
+            known = ", ".join(sorted(settings.MODEL_PROVIDERS))
+            raise CommandError(f"Unknown provider '{provider}'. Known providers: {known} (docs/SETUP.md).")
+        if model is None:
+            model = settings.AI_MODEL or (settings.OPENAI_MODEL if provider == "openai" else "")
+        model = model.strip()
+        if not model:
+            raise CommandError("No model name given. Set AI_MODEL (or OPENAI_MODEL for openai) in .env, or pass --model.")
 
         with transaction.atomic():
             current = AIModelConfig.objects.select_for_update().filter(purpose=purpose, active=True).first()

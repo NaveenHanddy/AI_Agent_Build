@@ -5,9 +5,8 @@ so it asks first unless --yes is given."""
 from django.core.management.base import BaseCommand, CommandError
 
 from agents.evals.cases import load_cases
-from agents.evals.runner import EVAL_AGENTS, compare, run_evals
+from agents.evals.runner import EVAL_AGENTS, compare, model_config, run_evals
 from agents.registry import REQUIREMENT_ANALYSIS
-from ai_models import service
 from ai_models.errors import ModelConfigError
 
 
@@ -17,18 +16,20 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--agent", default=REQUIREMENT_ANALYSIS, choices=sorted(EVAL_AGENTS))
         parser.add_argument("--case", action="append", dest="cases", metavar="ID", help="Run only this case (repeatable).")
+        parser.add_argument("--provider", default=None, help="Compare another provider (with --model); real runs are unchanged.")
+        parser.add_argument("--model", default=None, help="The model to use with --provider.")
         parser.add_argument("--yes", action="store_true", help="Do not ask before calling the model.")
         parser.add_argument(
             "--fail-under", type=float, default=None, metavar="SCORE",
             help="Exit with an error if the share of checks passed is below SCORE (0 to 1).",
         )
 
-    def handle(self, *args, agent, cases, yes, fail_under, **options):
+    def handle(self, *args, agent, cases, yes, fail_under, provider, model, **options):
         if fail_under is not None and not 0 <= fail_under <= 1:
             raise CommandError("--fail-under must be between 0 and 1.")
         try:
             selected = load_cases(agent, cases)
-            config = service.get_active_config(EVAL_AGENTS[agent][1])
+            config = model_config(agent, provider, model)
         except (ValueError, ModelConfigError) as exc:
             raise CommandError(str(getattr(exc, "message", exc)))
 
@@ -41,7 +42,7 @@ class Command(BaseCommand):
             if answer not in ("y", "yes"):
                 raise CommandError("Cancelled; nothing was run.")
 
-        run = run_evals(agent, cases, on_case=self._print_case)
+        run = run_evals(agent, cases, on_case=self._print_case, provider=provider, model=model)
 
         self.stdout.write("")
         self.stdout.write(

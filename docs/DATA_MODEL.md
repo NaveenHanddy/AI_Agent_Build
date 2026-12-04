@@ -12,7 +12,7 @@ All tables have id, created_at, updated_at.
 | requirement_items | version, position, code (FR-001), type, module, title, description, priority, source, status (active, removed), acceptance_criteria |
 | srs_documents | version (one per version), markdown; saved when the version is approved |
 | agent_executions | project, agent (which agent; `requirement_analysis` in Stage 1), created_by (who started it), input, status (pending, running, succeeded, failed, cancelled, interrupted), step, state, error, prompt_version, model (provider/model), started_at, finished_at |
-| ai_model_config | provider, model, purpose, active (at most one active row per purpose) |
+| ai_model_config | provider (a name in `settings.MODEL_PROVIDERS`: openai, anthropic, gemini, groq or a custom one), model, purpose, active (at most one active row per purpose) |
 | ai_model_usage | execution or eval_run (exactly one; database check), provider, model, purpose, input_tokens, output_tokens, duration_ms, status (success, error), error_code; one row per model call, failures included |
 | agent_eval_runs | agent, prompt_version, provider, model, started_by (operating-system user), status (running, finished, failed), cases_total, cases_passed, checks_total, checks_passed, results (JSON: per case, its attempts, tokens and each check's name, result and detail), input_tokens, output_tokens, finished_at; not tied to a project (docs/TESTING.md) |
 | approvals | version, user, decision (approved; rejected is reserved), comment |

@@ -31,14 +31,23 @@ React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement gra
 - Deployment: nginx serves `frontend/dist` and proxies `/api` and `/admin` to Gunicorn; a Celery worker runs analyses (docs/SETUP.md, deploy/).
 - Broker: Redis (`REDIS_URL`); no result backend, status lives in agent_executions. Tests run tasks eagerly and need no Redis.
 - Provider interface: `generate(messages, schema, model, timeout) -> (parsed_output, usage)`.
-- Model names come from configuration, never from code: the active `ai_model_config` row for a purpose. `manage.py seed_model_config` creates it from `OPENAI_MODEL` (safe to rerun). Without it, calls fail with a message that says to run the command.
+- Model names come from configuration, never from code: the active `ai_model_config` row for a purpose. `manage.py seed_model_config` creates it from `--provider`/`--model`, or `AI_PROVIDER`/`AI_MODEL` (safe to rerun). Without it, calls fail with a message that says to run the command.
 
 ## Model interface (backend/ai_models)
-- Agents call only `ai_models.service.generate(purpose, messages, schema, execution, timeout=None)`. It looks up the active config, calls the provider, validates the output against the Pydantic schema, and records one `ai_model_usage` row for every call, including failed ones.
-- Providers implement `ModelProvider.generate(messages, schema, model, timeout) -> (parsed_output, usage)` and are listed in `ai_models.registry.PROVIDERS`.
+- Agents call only `ai_models.service.generate(purpose, messages, schema, execution | eval_run, timeout=None, config=None)` (`config` lets eval runs compare another model without changing the active one). It looks up the active config, calls the provider, validates the output against the Pydantic schema, and records one `ai_model_usage` row for every call, including failed ones.
+- Providers implement `ModelProvider.generate(messages, schema, model, timeout) -> (parsed_output, usage)`. `ai_models.registry` builds one for every entry in `settings.MODEL_PROVIDERS` (task 14b):
+  | Name | Platform | Module | How JSON is requested |
+  |---|---|---|---|
+  | openai | OpenAI | `providers/openai_provider.py` (Responses API) | JSON schema, non-strict |
+  | anthropic | Anthropic (Claude) | `providers/anthropic_provider.py` (Anthropic SDK) | `output_config` JSON schema, adapted by `anthropic.transform_schema` |
+  | gemini, groq, and any name in `AI_PROVIDERS` | Google Gemini, Groq, other OpenAI-compatible platforms | `providers/openai_compatible.py` (OpenAI SDK, Chat Completions, the platform's base URL) | `json_schema` (non-strict) or `json_object` with the schema in the prompt, per platform (`*_JSON_MODE`) |
+- Keys come only from the environment: each platform's key is read when a call is made, and a missing key fails before any request with "Set <NAME> in .env to use provider '<name>'". Base URLs must be https.
+- Platforms differ in how faithfully they follow a schema, so every reply is validated against the Pydantic schema in `parse_output`, and the agent's one retry sends the problems back. Anthropic calls set `max_tokens` to `AI_MODEL_MAX_OUTPUT_TOKENS` (16000), and compatible platforms use it as a cap.
 - Errors subclass `ModelError` with a `code` and a user-readable `message`. `ModelTimeout`, `ModelRateLimited` and `ModelUnavailable` are `temporary`. `ModelOutputError` (bad JSON, schema mismatch, incomplete or empty reply) carries `errors` to send back to the model on the agent's one allowed retry. `ModelConfigError` (no active config, unknown provider, missing or rejected API key, unknown model), `ModelQuotaExceeded` and `ModelRequestError` are permanent.
 - Retries live in `service.generate()`, not in providers, so every provider behaves the same and every attempt gets its own usage row. Temporary errors are retried up to `AI_MODEL_MAX_RETRIES` (default 3) times. The wait doubles from 1 s with jitter, capped at 20 s; a provider's `Retry-After` is used instead when given (same cap). Permanent errors are not retried.
 - OpenAI (`providers/openai_provider.py`): Responses API with the Pydantic schema as a JSON-schema output format, `store=False`, per-request timeout, SDK retries off (`max_retries=0`). Key from `OPENAI_API_KEY`; if empty, calls fail before any request. Error mapping:
+
+Error mapping (OpenAI and OpenAI-compatible platforms; Anthropic is the same, plus 529 overloaded as unavailable and 402 or `billing_error` as quota exceeded). Messages name the platform and never include the response body.
 
 | OpenAI | Model error | Retried |
 |---|---|---|

@@ -50,3 +50,6 @@ Run these with your own `.env` and record the date here:
 2. `pytest`, `pytest -m e2e` and `cd frontend && npm test` all pass.
 3. With the server, worker and `npm run dev` running, the first run in docs/SETUP.md section 5 works with made-up text and a real OpenAI key. The **Usage** tab then shows a run with tokens.
 4. Killing the worker mid-run (Ctrl+C twice, or `kill -9`) leaves the run *interrupted* about 11 minutes after its last update. A single Ctrl+C waits for the run to finish instead. After you start the worker again, **Resume** finishes the run.
+
+## Changes after v1.0.0
+- **Criterion 8 (task 14b):** the configurable interface now covers OpenAI, Anthropic (Claude), Google Gemini, Groq and any OpenAI-compatible platform, chosen per purpose in `ai_model_config`. Tests: `tests/test_model_providers.py`.

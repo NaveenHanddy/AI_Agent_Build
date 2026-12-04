@@ -4,6 +4,7 @@ Locally, values are loaded from the repository's `.env` file (see `.env.example`
 Set DJANGO_ENV_FILE to load a different file instead.
 """
 import os
+import re
 from pathlib import Path
 
 import environ
@@ -95,6 +96,78 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # OPENAI_MODEL is only the default for `manage.py seed_model_config`.
 OPENAI_MODEL = env("OPENAI_MODEL", default="")
 OPENAI_API_KEY = env("OPENAI_API_KEY", default="")  # Secret: never log it.
+# Defaults for `manage.py seed_model_config` (docs/SETUP.md). AI_MODEL falls back to OPENAI_MODEL
+# when the provider is openai.
+AI_PROVIDER = env("AI_PROVIDER", default="openai").strip().lower()
+AI_MODEL = env("AI_MODEL", default="").strip()
+
+# Model providers (docs/ARCHITECTURE.md, Model interface). API keys come only from the
+# environment and are never logged or stored. `json_mode` for OpenAI-compatible platforms:
+# json_schema (ask the platform to follow the schema) or json_object (plain JSON; the schema
+# goes in the prompt), for models that reject schemas.
+_JSON_MODES = ("json_schema", "json_object")
+_PROVIDER_NAME = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
+
+
+def _json_mode(name: str, default: str) -> str:
+    mode = env(name, default=default).strip().lower()
+    if mode not in _JSON_MODES:
+        raise ImproperlyConfigured(f"{name} must be json_schema or json_object.")
+    return mode
+
+
+def _https_url(name: str, value: str) -> str:
+    value = value.strip().rstrip("/")
+    if not value.startswith("https://") or len(value) <= len("https://"):
+        raise ImproperlyConfigured(f"{name} must be an https:// URL.")
+    return value
+
+
+MODEL_PROVIDERS = {
+    # OpenAI reads OPENAI_API_KEY itself, as in Stage 1.
+    "openai": {"kind": "openai", "label": "OpenAI", "key_setting": "OPENAI_API_KEY"},
+    "anthropic": {
+        "kind": "anthropic", "label": "Anthropic", "key_setting": "ANTHROPIC_API_KEY",
+        "api_key": env("ANTHROPIC_API_KEY", default=""),
+    },
+    "gemini": {
+        "kind": "openai_compatible", "label": "Google Gemini", "key_setting": "GEMINI_API_KEY",
+        "api_key": env("GEMINI_API_KEY", default=""),
+        "base_url": _https_url("GEMINI_BASE_URL", env("GEMINI_BASE_URL", default="https://generativelanguage.googleapis.com/v1beta/openai")),
+        "json_mode": _json_mode("GEMINI_JSON_MODE", "json_schema"),
+    },
+    "groq": {
+        "kind": "openai_compatible", "label": "Groq", "key_setting": "GROQ_API_KEY",
+        "api_key": env("GROQ_API_KEY", default=""),
+        "base_url": _https_url("GROQ_BASE_URL", env("GROQ_BASE_URL", default="https://api.groq.com/openai/v1")),
+        "json_mode": _json_mode("GROQ_JSON_MODE", "json_object"),
+    },
+}
+# Any other OpenAI-compatible platform: AI_PROVIDERS=mistral,openrouter and, for each name,
+# AI_PROVIDER_<NAME>_BASE_URL, AI_PROVIDER_<NAME>_API_KEY and optionally _JSON_MODE and _LABEL.
+for _name in env.list("AI_PROVIDERS", default=[]):
+    _name = _name.strip().lower()
+    if not _PROVIDER_NAME.match(_name):
+        raise ImproperlyConfigured(f"AI_PROVIDERS: '{_name}' is not a valid name (lower-case letters, digits, _).")
+    if _name in MODEL_PROVIDERS:
+        raise ImproperlyConfigured(f"AI_PROVIDERS: '{_name}' is already a provider.")
+    _prefix = f"AI_PROVIDER_{_name.upper()}_"
+    _base_url = env(_prefix + "BASE_URL", default="")
+    if not _base_url.strip():
+        raise ImproperlyConfigured(f"{_prefix}BASE_URL is required for provider '{_name}'.")
+    MODEL_PROVIDERS[_name] = {
+        "kind": "openai_compatible",
+        "label": env(_prefix + "LABEL", default=_name),
+        "key_setting": _prefix + "API_KEY",
+        "api_key": env(_prefix + "API_KEY", default=""),
+        "base_url": _https_url(_prefix + "BASE_URL", _base_url),
+        "json_mode": _json_mode(_prefix + "JSON_MODE", "json_schema"),
+    }
+
+# Most output tokens one model call may produce (required by Anthropic; a safety cap elsewhere).
+AI_MODEL_MAX_OUTPUT_TOKENS = env.int("AI_MODEL_MAX_OUTPUT_TOKENS", default=16000)
+if AI_MODEL_MAX_OUTPUT_TOKENS <= 0:
+    raise ImproperlyConfigured("AI_MODEL_MAX_OUTPUT_TOKENS must be positive.")
 AI_MODEL_TIMEOUT_SECONDS = env.int("AI_MODEL_TIMEOUT_SECONDS", default=60)
 if AI_MODEL_TIMEOUT_SECONDS <= 0:
     raise ImproperlyConfigured("AI_MODEL_TIMEOUT_SECONDS must be positive.")

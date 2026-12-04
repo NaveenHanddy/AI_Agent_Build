@@ -21,6 +21,7 @@ Decisions (approved 2026-12-04):
 
 - [x] 13. Stage 2 design docs: ARCHITECTURE, DATA_MODEL and API for workflow runs and steps, approvals of every type, architecture and database documents, and project context; output schemas for the two new agents (docs only)
 - [x] 14. Agent evaluation set (AR-01): made-up requirement texts with checks; `run_agent_evals` scores a prompt or model and saves the result with prompt and model version; fake provider in tests, real model run by hand
+- [x] 14b. Model providers: OpenAI, Anthropic (Claude), Google Gemini, Groq and any OpenAI-compatible platform, chosen in ai_model_config; keys only in .env; evals can compare providers
 - [ ] 15. Measurable non-functional requirements (AR-10): metric, target and unit on NFR items; prompt v2, validation, edit fields, SRS output; existing NFRs flagged "needs a target"; re-run the evals
 - [ ] 16. File input (AR-09): upload PDF, DOCX, Markdown or text (including an existing SRS); extracted text becomes a requirement input; type and size limits; files are untrusted data (AR-05)
 - [ ] 17. SRS export (FR-004): DOCX and PDF of an approved version's frozen SRS; draft exports watermarked

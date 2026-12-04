@@ -42,15 +42,34 @@ Edit `.env`. It holds secrets: never commit it, paste it anywhere or share it.
 | DJANGO_ALLOWED_HOSTS | `localhost,127.0.0.1` | Server: its domain name. |
 | DATABASE_URL | `postgres://ai_platform:choose-a-password@localhost:5432/ai_platform` | Percent-encode special characters in the password (`@` becomes `%40`). |
 | REDIS_URL | `redis://localhost:6379/0` | |
-| OPENAI_API_KEY | your key | Leave it empty to try everything except real analyses. |
-| OPENAI_MODEL | a model your key can use | Read only by `seed_model_config` (step 4). |
+| AI_PROVIDER, AI_MODEL | e.g. `gemini` and a Gemini model name | The model `seed_model_config` sets up (step 4). For `openai`, `OPENAI_MODEL` also works. |
+| OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, GROQ_API_KEY | the key for each platform you use | Only the active provider's key is needed. Leave them all empty to try everything except real analyses. See "Choosing a model provider" below. |
+| AI_PROVIDERS and AI_PROVIDER_<NAME>_… | empty | Other OpenAI-compatible platforms (see below). |
+| AI_MODEL_MAX_OUTPUT_TOKENS | 16000 | Longest reply per model call. |
 | AI_MODEL_TIMEOUT_SECONDS, AI_MODEL_MAX_RETRIES | 60, 3 | Per model call. |
 | REQUIREMENT_MAX_CHARS | 50000 | Longest requirement text accepted. |
 | AGENT_MAX_TOKENS_PER_RUN, AGENT_RUN_TIME_LIMIT_SECONDS | 100000, 600 | A run that goes over is stopped with a readable error. |
 | DJANGO_LOG_LEVEL | `WARNING` | Logs go to the terminal, or to the systemd journal on a server. |
 | DJANGO_CSRF_TRUSTED_ORIGINS, DJANGO_BEHIND_HTTPS_PROXY, DJANGO_SECURE_SSL_REDIRECT, DJANGO_SECURE_HSTS_SECONDS, DJANGO_STATIC_ROOT | leave empty, `false` or `0` | Server only: see section 7. |
 
-**Before sending real requirements to OpenAI:**
+### Choosing a model provider
+| Platform | Provider name | Key variable | Notes |
+|---|---|---|---|
+| OpenAI | `openai` | `OPENAI_API_KEY` | |
+| Anthropic (Claude) | `anthropic` | `ANTHROPIC_API_KEY` | Uses Claude's structured outputs. |
+| Google Gemini | `gemini` | `GEMINI_API_KEY` | Through Gemini's OpenAI-compatible endpoint. |
+| Groq | `groq` | `GROQ_API_KEY` | Defaults to `GROQ_JSON_MODE=json_object`, because not every Groq model accepts a JSON schema. |
+| Any OpenAI-compatible platform (Mistral, OpenRouter, DeepSeek, Together, xAI, …) | a name you choose | `AI_PROVIDER_<NAME>_API_KEY` | Add `AI_PROVIDERS=<name>` and `AI_PROVIDER_<NAME>_BASE_URL=https://…` (see `.env.example`). |
+
+Then pick the model, using a model name from that platform's documentation:
+```bash
+python backend/manage.py seed_model_config --provider gemini --model <model name>
+```
+- **JSON mode:** if a model rejects JSON schemas (the run fails with "rejected the request"), set its `*_JSON_MODE=json_object`.
+- **Comparing platforms:** run the evaluation set on another one without changing the active model: `python backend/manage.py run_agent_evals --provider anthropic --model <model name>` (docs/TESTING.md).
+- **Where your data goes:** the masked requirement text is sent to the platform you choose, under that platform's terms. Local models (Ollama) arrive in Stage 5, so base URLs must be https for now.
+
+**Before sending real requirements to any model platform:**
 - Keys, passwords, tokens, emails, phone numbers and card numbers are masked before any model call.
 - Masking is pattern-based, so it can miss things (docs/REQUIREMENT_AGENT.md).
 - Until you have checked it against your own data, use made-up text.
@@ -61,11 +80,11 @@ python3 -m venv .venv
 .venv/bin/pip install -r backend/requirements-dev.txt   # a server only needs backend/requirements.txt
 source .venv/bin/activate
 python backend/manage.py migrate
-python backend/manage.py seed_model_config      # model settings from OPENAI_MODEL; safe to rerun
+python backend/manage.py seed_model_config      # from AI_PROVIDER and AI_MODEL, or --provider/--model; safe to rerun
 python backend/manage.py createsuperuser        # for /admin (model config, audit log)
 cd frontend && npm ci && cd ..
 ```
-To change the model later, edit the active **AI model config** row in `/admin`, or change `OPENAI_MODEL` and rerun `seed_model_config`.
+To change the model later, edit the active **AI model config** row in `/admin`, or rerun `seed_model_config --provider <name> --model <model>`.
 
 ## 5. Run it locally
 Use three terminals, each run from the repository folder with `source .venv/bin/activate`.
@@ -156,15 +175,17 @@ Restarting the worker waits for a running analysis to finish, up to its time lim
 ## 8. Operations
 - **Logs:** `journalctl -u ai-platform-web -u ai-platform-worker`. Log lines never include requirement text, model output or keys. However, a traceback from an unexpected crash can show data from the code that failed, so keep the journal as private as the database.
 - **Backups:** `pg_dump -Fc ai_platform > ai_platform-$(date +%F).dump`. Restore with `pg_restore -d ai_platform`. The database holds everything, including runs, usage and the audit log, so back it up daily and keep `.env` somewhere safe.
-- **Rotating the OpenAI key:** change `OPENAI_API_KEY` in `.env`, then restart both services.
+- **Rotating a model key:** change the provider's key (such as `GEMINI_API_KEY`) in `.env`, then restart both services.
 - **Stuck runs:** if a worker dies, its run is marked *interrupted* about 11 minutes after its last update, and an editor can **Resume** it. A run that stays *pending* means no worker is running or Redis is down.
 - **Usage:** each project's **Usage** tab shows tokens per run. Costs aren't calculated in Stage 1.
 
 ## 9. Troubleshooting
 | Symptom | Cause and fix |
 |---|---|
-| Run fails: "No active model is configured for …" | Run `python backend/manage.py seed_model_config` (needs `OPENAI_MODEL`). |
-| Run fails mentioning the API key or quota | Check `OPENAI_API_KEY` and your OpenAI billing. Then **Resume** the run. |
+| Run fails: "No active model is configured for …" | Run `python backend/manage.py seed_model_config` (needs `AI_MODEL`, or `--provider` and `--model`). |
+| Run fails: "Set … in .env to use provider …" | Add that platform's key to `.env` and restart. |
+| Run fails mentioning the API key or quota | Check the provider's key and your billing on that platform. Then **Resume** the run. |
+| Run fails: "rejected the request (HTTP 400)" on Gemini, Groq or another compatible platform | The model may not accept JSON schemas: set its `*_JSON_MODE=json_object`. |
 | Runs stay "Waiting for a worker…" | Start the Celery worker. Check `redis-cli ping`. |
 | `403` "CSRF verification failed" on a server | `DJANGO_CSRF_TRUSTED_ORIGINS` must be exactly the site's origin, such as `https://ai.example.com`. |
 | Endless redirects on a server | nginx must send `X-Forwarded-Proto`, and `DJANGO_BEHIND_HTTPS_PROXY=true` must be set. |
@@ -174,5 +195,5 @@ Restarting the worker waits for a running analysis to finish, up to its time lim
 | The frontend shows "Could not reach the server" | Start `runserver` (local), or check `ai-platform-web` (server). |
 
 ## Adding a model provider or an agent later
-- **Providers:** they implement `ai_models.providers.base.ModelProvider` and are added in `ai_models.registry.default_providers()`. An `ai_model_config` row then selects them by name. A future Ollama provider plugs in the same way (Stage 5).
+- **Providers:** OpenAI-compatible platforms need only `.env` settings (above). A platform with its own API implements `ai_models.providers.base.ModelProvider`, gets a `kind` in `settings.MODEL_PROVIDERS` and is built in `ai_models.registry.default_providers()`. A future Ollama provider plugs in the same way (Stage 5).
 - **Agents:** each one registers a runner in `agents.registry.RUNNERS` and creates its runs with that `agent` name.

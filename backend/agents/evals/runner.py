@@ -15,7 +15,7 @@ from agents.models import AgentEvalRun
 from agents.registry import REQUIREMENT_ANALYSIS
 from ai_models import service
 from ai_models.errors import ModelError, ModelOutputError
-from ai_models.models import PURPOSE_REQUIREMENT_ANALYSIS, AIModelUsage
+from ai_models.models import PURPOSE_REQUIREMENT_ANALYSIS, AIModelConfig, AIModelUsage
 
 VALID_OUTPUT = "valid output"
 
@@ -25,7 +25,7 @@ def _tokens(eval_run: AgentEvalRun) -> int:
     return (totals["i"] or 0) + (totals["o"] or 0)
 
 
-def _requirement_output(case: EvalCase, eval_run: AgentEvalRun) -> tuple[Optional[dict], str, int]:
+def _requirement_output(case: EvalCase, eval_run: AgentEvalRun, config=None) -> tuple[Optional[dict], str, int]:
     """Return (output, problem, attempts). `output` is None when the case produced no valid output."""
     from agents.requirement_agent.graph import MAX_ATTEMPTS, _validation_errors
     from agents.requirement_agent.masking import mask
@@ -49,6 +49,7 @@ def _requirement_output(case: EvalCase, eval_run: AgentEvalRun) -> tuple[Optiona
                 messages=build_messages(text, answers, errors or None),
                 schema=AnalysisOutput,
                 eval_run=eval_run,
+                config=config,
             )
         except ModelOutputError as exc:
             errors = exc.errors
@@ -76,9 +77,9 @@ EVAL_AGENTS: dict[str, tuple[Callable[[], str], str, Callable]] = {
 }
 
 
-def evaluate_case(case: EvalCase, eval_run: AgentEvalRun, produce: Callable) -> dict:
+def evaluate_case(case: EvalCase, eval_run: AgentEvalRun, produce: Callable, config=None) -> dict:
     before = _tokens(eval_run)
-    output, problem, attempts = produce(case, eval_run)
+    output, problem, attempts = produce(case, eval_run, config)
     checks = [{"name": VALID_OUTPUT, "passed": output is not None, "detail": problem or f"after {attempts} attempt(s)"}]
     for check in case.checks:
         if output is None:
@@ -95,12 +96,32 @@ def evaluate_case(case: EvalCase, eval_run: AgentEvalRun, produce: Callable) -> 
     }
 
 
-def run_evals(agent: str = REQUIREMENT_ANALYSIS, only: Optional[list[str]] = None, on_case=None) -> AgentEvalRun:
+def model_config(agent: str, provider: Optional[str] = None, model: Optional[str] = None) -> AIModelConfig:
+    """The model an eval run uses: the active configuration, or (to compare models) an unsaved
+    one for `provider` and `model`. Real runs are never affected."""
+    purpose = EVAL_AGENTS[agent][1]
+    if provider is None and model is None:
+        return service.get_active_config(purpose)
+    if not provider or not model:
+        raise ValueError("Give both --provider and --model, or neither.")
+    if provider not in settings.MODEL_PROVIDERS:
+        known = ", ".join(sorted(settings.MODEL_PROVIDERS))
+        raise ValueError(f"Unknown provider '{provider}'. Known providers: {known}.")
+    return AIModelConfig(provider=provider, model=model, purpose=purpose, active=False)
+
+
+def run_evals(
+    agent: str = REQUIREMENT_ANALYSIS,
+    only: Optional[list[str]] = None,
+    on_case=None,
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+) -> AgentEvalRun:
     if agent not in EVAL_AGENTS:
         raise ValueError(f"No evaluation set for agent '{agent}'.")
     prompt_version, purpose, produce = EVAL_AGENTS[agent]
     cases = load_cases(agent, only)
-    config = service.get_active_config(purpose)
+    config = model_config(agent, provider, model)
     try:
         started_by = getpass.getuser()
     except Exception:
@@ -116,7 +137,7 @@ def run_evals(agent: str = REQUIREMENT_ANALYSIS, only: Optional[list[str]] = Non
     results = []
     try:
         for case in cases:
-            result = evaluate_case(case, eval_run, produce)
+            result = evaluate_case(case, eval_run, produce, config)
             results.append(result)
             if on_case:
                 on_case(result)

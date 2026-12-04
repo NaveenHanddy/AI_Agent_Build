@@ -422,5 +422,9 @@ def test_retry_after_is_honoured_and_capped(fake_provider, config, execution, sl
 def test_default_registry_has_openai_and_never_the_fake_provider():
     providers = registry.default_providers()
 
-    assert set(providers) == {"openai"}
-    assert providers["openai"].name == "openai"
+    # Task 14b: every built-in platform is registered (keys are checked when a provider is used).
+    from django.conf import settings
+
+    assert {"openai", "anthropic", "gemini", "groq"} <= set(providers) == set(settings.MODEL_PROVIDERS)
+    assert all(provider.name == name for name, provider in providers.items())
+    assert "fake" not in providers

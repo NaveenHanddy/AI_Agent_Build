@@ -1,4 +1,5 @@
-"""OpenAI provider (Responses API). The only module that imports the OpenAI SDK.
+"""OpenAI provider (Responses API). This module and openai_compatible.py are the only ones that
+import the OpenAI SDK.
 
 Error messages are fixed text: they never include the API key or the provider's
 response body, which can echo the requirement text back.
@@ -61,7 +62,7 @@ class OpenAIProvider(ModelProvider):
                 timeout=timeout,
             )
         except openai.APIError as exc:
-            raise _translate(exc, model) from None
+            raise translate_error(exc, model, "OpenAI") from None
 
         usage = Usage(
             input_tokens=getattr(response.usage, "input_tokens", 0) or 0,
@@ -96,7 +97,9 @@ def _retry_after(exc: openai.APIStatusError) -> Optional[float]:
     return None
 
 
-def _translate(exc: openai.APIError, model: str) -> ModelError:
+def translate_error(exc: openai.APIError, model: str, label: str) -> ModelError:
+    """Map an OpenAI SDK error (also raised for OpenAI-compatible platforms) to a ModelError.
+    Messages are fixed text naming the platform; the response body is never included."""
     if isinstance(exc, openai.APITimeoutError):
         return ModelTimeout("The model did not respond in time.")
     if isinstance(exc, openai.APIConnectionError):
@@ -106,16 +109,16 @@ def _translate(exc: openai.APIError, model: str) -> ModelError:
 
     status = exc.status_code
     logger.warning(
-        "OpenAI request failed: status=%s code=%s request_id=%s", status, exc.code, exc.request_id
+        "%s request failed: status=%s code=%s request_id=%s", label, status, exc.code, exc.request_id
     )
     if status == 429:
         if exc.code == "insufficient_quota":
-            return ModelQuotaExceeded("The OpenAI account has no quota left. Check billing.")
+            return ModelQuotaExceeded(f"The {label} account has no quota left. Check billing.")
         return ModelRateLimited(
             "The model provider is rate limiting requests.", retry_after=_retry_after(exc)
         )
     if status in (401, 403):
-        return ModelConfigError("OpenAI rejected the API key or its permissions.")
+        return ModelConfigError(f"{label} rejected the API key or its permissions.")
     if status == 404:
         return ModelConfigError(f"Model '{model}' was not found or is not available to this account.")
     if status >= 500 or status == 408:
