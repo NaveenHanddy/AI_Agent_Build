@@ -70,3 +70,14 @@ Version: `{"id", "project_id", "number", "status": "draft"|"approved", "source_i
 Item: `{"code", "type", "module", "title", "description", "priority", "source", "status": "active"|"removed", "acceptance_criteria": [...]}`.
 
 Requirement text is stored exactly as sent and never edited. Versions are created by the analysis (task 7) and by editing (task 9), not through this API. Editing and approving versions come in task 9.
+
+## Analyses and usage
+| Endpoint | Role | Body | Success | Errors |
+|---|---|---|---|---|
+| POST /projects/{id}/analyses | editor | `{source_input_id?, answers?: [{question_id, answer}]}`; default input is the latest submitted text | 202 run (`status: "pending"`) | 403, 404 (project or input), 409 (archived, or a run already pending or running), 422 (no text submitted yet, bad answers) |
+| GET /analyses/{id} | viewer | none | 200 run | 404 |
+| POST /analyses/{id}/cancel | editor | none | 200 run (`cancelled`) | 403, 404, 409 (not pending or running) |
+| POST /analyses/{id}/resume | editor | none | 202 run (`pending`) | 403, 404, 409 (not failed, interrupted or cancelled; another run active; archived) |
+| GET /projects/{id}/usage | viewer | none | 200 `{totals: {runs, model_calls, input_tokens, output_tokens, duration_ms}, runs: [...]}`; latest 100 runs, newest first, each with its own token counts | 404 |
+
+Run: `{"id", "project_id", "status", "step", "error", "source_input_id", "version_id", "model", "prompt_version", "created_by", "created_at", "started_at", "finished_at", "model_calls", "input_tokens", "output_tokens"}`. Statuses: pending, running, succeeded, failed, cancelled, interrupted. Poll GET /analyses/{id} until the status is not pending or running; `version_id` is set when it succeeded and `error` is readable when it did not.

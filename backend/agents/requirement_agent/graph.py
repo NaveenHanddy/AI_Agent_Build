@@ -5,10 +5,14 @@ check_input -> analyze -> validate -> save
                   +-- once ---+  (invalid output: retry once with the errors)
 
 Every node returns a partial state update. A node that sets `failure` ends the run.
+A resumed run starts at the first step its saved state has not completed (start_node).
+`before_step` runs before every node and raises to stop the run (for example when it
+was cancelled).
 """
 from typing import Callable, Optional, TypedDict
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Sum
 from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
@@ -19,6 +23,7 @@ from agents.requirement_agent.schemas import AnalysisOutput
 from ai_models import service
 from ai_models.errors import ModelError, ModelOutputError
 from ai_models.models import PURPOSE_REQUIREMENT_ANALYSIS, AIModelUsage
+from agents.models import AgentExecution
 from requirements.schemas import VersionData
 from requirements.services import RequirementError, create_version
 
@@ -40,12 +45,33 @@ def _validation_errors(exc: ValidationError) -> list[str]:
     return [f"{'.'.join(str(p) for p in e['loc']) or '(root)'}: {e['msg']}" for e in exc.errors()]
 
 
-def build_graph(execution, source_input, on_step: Callable[[str, AnalysisState], None]):
+class RunStopped(Exception):
+    """The run is no longer running (cancelled, or taken over); stop without saving."""
+
+
+def start_node(state: AnalysisState) -> str:
+    """Where a run with this saved state continues."""
+    if state.get("version_id"):
+        return END
+    if state.get("output") is not None:
+        return "validate"
+    if state.get("text"):
+        return "analyze"
+    return "check_input"
+
+
+def build_graph(
+    execution,
+    source_input,
+    on_step: Callable[[str, AnalysisState], None],
+    before_step: Callable[[str], None] = lambda name: None,
+):
     """Build the graph for one run. `on_step(name, state)` is called after every node."""
 
     def node(name):
         def wrap(fn):
             def run(state: AnalysisState) -> AnalysisState:
+                before_step(name)
                 update = fn(state)
                 on_step(name, {**state, **update})
                 return update
@@ -75,7 +101,10 @@ def build_graph(execution, source_input, on_step: Callable[[str, AnalysisState],
 
     @node("analyze")
     def analyze(state):
-        used = AIModelUsage.objects.filter(execution=execution).aggregate(
+        # Tokens used since this run (or its latest resume) started.
+        used = AIModelUsage.objects.filter(
+            execution=execution, created_at__gte=execution.started_at
+        ).aggregate(
             total=Sum("input_tokens") + Sum("output_tokens")
         )["total"] or 0
         if used >= settings.AGENT_MAX_TOKENS_PER_RUN:
@@ -111,12 +140,21 @@ def build_graph(execution, source_input, on_step: Callable[[str, AnalysisState],
     def save(state):
         output = AnalysisOutput.model_validate(state["output"])
         try:
-            version = create_version(
-                project=execution.project,
-                source_input=source_input,
-                data=output.to_version_data(),
-                created_by=execution.created_by or source_input.created_by,
-            )
+            with transaction.atomic():
+                # Lock the run: a cancel that arrived during the model call wins, and the
+                # version and the run's record of it are saved together.
+                locked = AgentExecution.objects.select_for_update().get(pk=execution.pk)
+                if locked.status != AgentExecution.Status.RUNNING:
+                    raise RunStopped()
+                version = create_version(
+                    project=execution.project,
+                    source_input=source_input,
+                    data=output.to_version_data(),
+                    created_by=execution.created_by or source_input.created_by,
+                )
+                AgentExecution.objects.filter(pk=execution.pk).update(
+                    step="save", state={**locked.state, "version_id": version.id}
+                )
         except RequirementError as exc:
             return {"failure": f"{exc.message} {' '.join(exc.errors[:5])}"}
         return {"version_id": version.id}
@@ -145,7 +183,7 @@ def build_graph(execution, source_input, on_step: Callable[[str, AnalysisState],
     graph.add_node("validate", validate)
     graph.add_node("save", save)
     graph.add_node("give_up", give_up)
-    graph.add_edge(START, "check_input")
+    graph.add_conditional_edges(START, start_node, ["check_input", "analyze", "validate", END])
     graph.add_conditional_edges("check_input", after_check, ["analyze", END])
     graph.add_conditional_edges("analyze", after_analyze, ["validate", END])
     graph.add_conditional_edges("validate", after_validate, ["save", "analyze", "give_up"])

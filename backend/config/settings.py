@@ -109,6 +109,21 @@ if AGENT_MAX_TOKENS_PER_RUN <= 0:
 for _name in ("LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2"):
     os.environ[_name] = "false"
 
+# Celery (docs/ARCHITECTURE.md). Run status lives in agent_executions, so results are not stored.
+# Tasks are acknowledged on receipt: a crashed worker's run is marked interrupted (agents.services)
+# rather than redelivered, so a model call is never silently repeated.
+CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_ACKS_LATE = False
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+
+# Longest an agent run may take (docs/SECURITY.md, AR-06). Celery kills it 30 s later.
+AGENT_RUN_TIME_LIMIT_SECONDS = env.int("AGENT_RUN_TIME_LIMIT_SECONDS", default=600)
+if AGENT_RUN_TIME_LIMIT_SECONDS <= 0:
+    raise ImproperlyConfigured("AGENT_RUN_TIME_LIMIT_SECONDS must be positive.")
+
 # Largest requirement text accepted, in characters (docs/SECURITY.md: limit input size).
 REQUIREMENT_MAX_CHARS = env.int("REQUIREMENT_MAX_CHARS", default=50000)
 if REQUIREMENT_MAX_CHARS <= 0:

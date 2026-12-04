@@ -34,4 +34,5 @@ Update this list as the project is set up.
 - Migrate: `python backend/manage.py migrate`
 - Model config: `python backend/manage.py seed_model_config` (uses `OPENAI_MODEL`; safe to rerun)
 - Tests: `pytest` (DB user needs CREATEDB to create the test database)
+- Worker (needs Redis running): `cd backend && celery -A config worker -l info`
 - Server: `python backend/manage.py runserver` (health check: `GET /api/health`, API docs: `/api/docs`)

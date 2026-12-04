@@ -33,5 +33,5 @@ Plain text (Stage 1) and optional answers to earlier clarification questions.
 - After every step the run's `step` and `state` are saved. The state holds only masked text, mask counts, attempts, the last valid output, errors, version id and failure.
 - Masking (`masking.py`) runs on the text and the answers before any model call: private keys, JWTs, bearer tokens, known API key formats, labelled secrets (`password: ...`, `api_key=...`; the value must contain a digit or symbol), emails, card numbers (Luhn-checked) and phone numbers (9 to 15 digits). Each value becomes a numbered placeholder (`[EMAIL_1]`); originals are not stored, and drafts keep the placeholders.
 - Prompt (`prompts.py`): the rules above, with the text in `<requirements>` and answers in `<answers>`; copies of those tags inside user text are removed. `PROMPT_VERSION` (now `requirement-analysis-v1`) and `provider/model` are saved on the run.
-- Limits: input size (`REQUIREMENT_MAX_CHARS`), one output retry, model retries (`AI_MODEL_MAX_RETRIES`), tokens per run (`AGENT_MAX_TOKENS_PER_RUN`, checked before each model call). Run time is limited in task 8.
-- Not yet: Celery, run status API, cancel and resume (task 8); SRS markdown (task 9).
+- Limits: input size (`REQUIREMENT_MAX_CHARS`), one output retry, model retries (`AI_MODEL_MAX_RETRIES`), tokens per run (`AGENT_MAX_TOKENS_PER_RUN`, checked before each model call). Run time (`AGENT_RUN_TIME_LIMIT_SECONDS`).
+- Runs, cancel and resume: see docs/ARCHITECTURE.md (Analysis runs). Not yet: SRS markdown (task 9).

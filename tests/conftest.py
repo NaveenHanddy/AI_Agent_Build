@@ -89,3 +89,14 @@ def sleeps(monkeypatch):
     delays: list[float] = []
     monkeypatch.setattr(service.time, "sleep", delays.append)
     return delays
+
+
+@pytest.fixture(autouse=True)
+def celery_eager():
+    """Celery tasks run inline in tests: no Redis or worker needed."""
+    from config.celery import app
+
+    app.conf.task_always_eager = True
+    app.conf.task_eager_propagates = True
+    yield
+    app.conf.task_always_eager = False

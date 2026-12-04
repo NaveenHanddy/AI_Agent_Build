@@ -17,6 +17,15 @@ React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement gra
 ## Decisions
 - Auth: Django session authentication with CSRF protection.
 - Analysis runs asynchronously; the UI polls run status.
+
+## Analysis runs (backend/agents: services.py, tasks.py, api.py)
+- Start: the run is saved as `pending` and the Celery task `agents.run_analysis` is queued after the transaction commits. One pending or running run per project.
+- The worker takes the run only from `pending` (a duplicate delivery does nothing), then every status write requires it to still be `running`.
+- Cancel sets `cancelled` at once. The worker checks before every step, and the save step re-checks under a row lock in the same transaction that creates the version, so a cancelled run never saves a draft. A queued task finds the run cancelled and does nothing.
+- Time limit: `AGENT_RUN_TIME_LIMIT_SECONDS` (600) soft limit, which fails the run readably; Celery kills the task 30 s later.
+- Crashed worker: tasks are acknowledged on receipt and never redelivered. A run still `running` more than time limit + 90 s after its last update is marked `interrupted` when it is read, resumed or blocks a new run.
+- Resume (failed, interrupted, cancelled): back to `pending` and queued again. It continues from the saved state: saved valid output -> validate and save without a model call; saved masked text -> analyze; otherwise check_input. Attempts and the token budget start fresh.
+- Broker: Redis (`REDIS_URL`); no result backend, status lives in agent_executions. Tests run tasks eagerly and need no Redis.
 - Provider interface: `generate(messages, schema, model, timeout) -> (parsed_output, usage)`.
 - Model names come from configuration, never from code: the active `ai_model_config` row for a purpose. `manage.py seed_model_config` creates it from `OPENAI_MODEL` (safe to rerun). Without it, calls fail with a message that says to run the command.
 

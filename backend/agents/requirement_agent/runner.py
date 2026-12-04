@@ -1,13 +1,16 @@
 """Run the Requirement Analysis Agent for one agent_executions row.
 
-Task 8 calls this from a Celery task; until then it runs in-process.
+The Celery task agents.tasks.run_analysis calls this. A run is taken only from `pending`
+(a duplicate delivery finds it running or finished and does nothing). Every status write
+afterwards requires the run to still be `running`, so a cancel is never overwritten.
 """
 import logging
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django.utils import timezone
 
 from agents.models import AgentExecution
-from agents.requirement_agent.graph import build_graph
+from agents.requirement_agent.graph import RunStopped, build_graph
 from agents.requirement_agent.prompts import PROMPT_VERSION
 from ai_models.errors import ModelError
 from ai_models.models import PURPOSE_REQUIREMENT_ANALYSIS
@@ -16,24 +19,41 @@ from requirements.models import ProjectRequirement
 
 logger = logging.getLogger(__name__)
 
+Status = AgentExecution.Status
+
 # Keys of the graph state saved on the execution after every step. Only masked text is in it.
 SAVED_STATE_KEYS = ("text", "answers", "mask_counts", "attempts", "output", "errors", "version_id", "failure")
 
 
+def _update_running(execution: AgentExecution, **fields) -> None:
+    """Write fields only while the run is still running; otherwise stop the run."""
+    fields["updated_at"] = timezone.now()
+    if not AgentExecution.objects.filter(pk=execution.pk, status=Status.RUNNING).update(**fields):
+        raise RunStopped()
+    for name, value in fields.items():
+        setattr(execution, name, value)
+
+
 def run_requirement_analysis(execution: AgentExecution) -> AgentExecution:
-    """Run the analysis. Never raises for an expected failure: the run is marked failed with a
-    readable `error`, and no version is saved."""
-    execution.status = AgentExecution.Status.RUNNING
-    execution.started_at = timezone.now()
-    execution.finished_at = None
-    execution.error = ""
-    execution.prompt_version = PROMPT_VERSION
-    execution.save(update_fields=["status", "started_at", "finished_at", "error", "prompt_version", "updated_at"])
+    """Run (or resume) the analysis. Never raises for an expected failure: the run ends
+    succeeded, failed with a readable `error`, or stays cancelled. Only a succeeded run has
+    a version."""
+    now = timezone.now()
+    claimed = AgentExecution.objects.filter(pk=execution.pk, status=Status.PENDING).update(
+        status=Status.RUNNING,
+        started_at=now,
+        finished_at=None,
+        error="",
+        prompt_version=PROMPT_VERSION,
+        updated_at=now,
+    )
+    execution.refresh_from_db()
+    if not claimed:
+        return execution  # Cancelled before it started, or already taken by another delivery.
 
     try:
         config = get_active_config(PURPOSE_REQUIREMENT_ANALYSIS)
-        execution.model = f"{config.provider}/{config.model}"
-        execution.save(update_fields=["model", "updated_at"])
+        _update_running(execution, model=f"{config.provider}/{config.model}")
 
         source_input = ProjectRequirement.objects.filter(
             pk=execution.input.get("source_input_id"), project_id=execution.project_id
@@ -41,12 +61,23 @@ def run_requirement_analysis(execution: AgentExecution) -> AgentExecution:
         if source_input is None:
             return _finish(execution, failure="The requirement input for this run was not found.")
 
-        def on_step(name, state):
-            execution.step = name
-            execution.state = {k: state.get(k) for k in SAVED_STATE_KEYS if k in state}
-            execution.save(update_fields=["step", "state", "updated_at"])
+        def before_step(name):
+            if not AgentExecution.objects.filter(pk=execution.pk, status=Status.RUNNING).exists():
+                raise RunStopped()
 
-        final = build_graph(execution, source_input, on_step).invoke({})
+        def on_step(name, state):
+            saved = {k: state.get(k) for k in SAVED_STATE_KEYS if k in state}
+            _update_running(execution, step=name, state=saved)
+
+        # A resumed run continues from its saved state with fresh attempts.
+        initial = {**(execution.state or {}), "attempts": 0, "errors": [], "failure": None}
+        graph = build_graph(execution, source_input, on_step, before_step)
+        final = graph.invoke(initial)
+    except RunStopped:
+        execution.refresh_from_db()
+        return execution
+    except SoftTimeLimitExceeded:
+        return _finish(execution, failure="The run exceeded its time limit.")
     except ModelError as exc:
         return _finish(execution, failure=exc.message)
     except Exception:
@@ -57,8 +88,12 @@ def run_requirement_analysis(execution: AgentExecution) -> AgentExecution:
 
 
 def _finish(execution: AgentExecution, failure) -> AgentExecution:
-    execution.status = AgentExecution.Status.FAILED if failure else AgentExecution.Status.SUCCEEDED
-    execution.error = failure or ""
-    execution.finished_at = timezone.now()
-    execution.save(update_fields=["status", "error", "finished_at", "updated_at"])
+    now = timezone.now()
+    AgentExecution.objects.filter(pk=execution.pk, status=Status.RUNNING).update(
+        status=Status.FAILED if failure else Status.SUCCEEDED,
+        error=failure or "",
+        finished_at=now,
+        updated_at=now,
+    )
+    execution.refresh_from_db()
     return execution

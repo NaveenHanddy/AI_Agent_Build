@@ -123,17 +123,17 @@ def test_model_codes_are_ignored(fake_provider, config, project, owner):
 
 
 def test_steps_are_saved_as_the_run_progresses(fake_provider, config, project, owner, monkeypatch):
-    from agents import models as agent_models
+    from agents.requirement_agent import runner
 
     seen = []
-    original_save = agent_models.AgentExecution.save
+    original_update = runner._update_running
 
-    def recording_save(self, *args, **kwargs):
-        if "step" in (kwargs.get("update_fields") or []):
-            seen.append(self.step)
-        return original_save(self, *args, **kwargs)
+    def recording_update(execution, **fields):
+        if "step" in fields:
+            seen.append(fields["step"])
+        return original_update(execution, **fields)
 
-    monkeypatch.setattr(agent_models.AgentExecution, "save", recording_save)
+    monkeypatch.setattr(runner, "_update_running", recording_update)
     fake_provider.add_json(good_output())
 
     run_requirement_analysis(start(project, owner))
@@ -330,7 +330,9 @@ def test_failed_run_can_be_retried(fake_provider, config, project, owner):
     assert execution.status == "failed"
 
     fake_provider.add_json(good_output())
-    execution = run_requirement_analysis(execution)
+    from agents.services import resume_analysis
+
+    execution = run_requirement_analysis(resume_analysis(execution))
 
     assert execution.status == "succeeded"
     assert execution.error == ""
