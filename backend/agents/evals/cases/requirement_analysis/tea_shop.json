@@ -1,0 +1,66 @@
+{
+  "id": "tea_shop",
+  "description": "Clear online shop: expected features are found and nothing big is invented.",
+  "text": "We run a small tea shop called Leaf & Cup and want an online store. Customers browse teas by type (green, black, herbal) and see price, origin and stock. They add teas to a cart, change quantities and check out by card. Customers can create an account to see past orders, but guests can also buy. Staff log in to an admin area to add teas, change prices and mark orders as shipped. When an order is shipped the customer gets an email. The site must work well on phones.",
+  "checks": [
+    {
+      "type": "min_items",
+      "item_type": "functional",
+      "count": 5
+    },
+    {
+      "type": "has_item",
+      "name": "browse teas",
+      "keywords": [
+        "browse",
+        "catalog",
+        "catalogue",
+        "list of teas",
+        "filter"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "cart",
+      "keywords": [
+        "cart",
+        "basket"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "checkout",
+      "keywords": [
+        "checkout",
+        "check out",
+        "payment",
+        "pay"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "guest checkout",
+      "keywords": [
+        "guest"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "shipped email",
+      "keywords": [
+        "email",
+        "notification",
+        "notify"
+      ]
+    },
+    {
+      "type": "no_item",
+      "name": "no loyalty scheme invented",
+      "keywords": [
+        "loyalty",
+        "reward points",
+        "subscription box"
+      ]
+    }
+  ]
+}

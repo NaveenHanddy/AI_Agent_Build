@@ -1,0 +1,27 @@
+{
+  "id": "conflicting",
+  "description": "Contradictory text: the conflict is raised as a question or an assumption.",
+  "text": "We need a booking site for our yoga studio. Classes must be bookable without creating an account, to keep things simple. Every booking must be linked to the member's account so we can track attendance. Payment is taken at the studio, but we also want online payment for every class.",
+  "checks": [
+    {
+      "type": "asks_question",
+      "name": "account conflict raised",
+      "include_assumptions": true,
+      "keywords": [
+        "account",
+        "guest",
+        "sign up",
+        "register"
+      ]
+    },
+    {
+      "type": "asks_question",
+      "name": "payment conflict raised",
+      "include_assumptions": true,
+      "keywords": [
+        "payment",
+        "pay"
+      ]
+    }
+  ]
+}

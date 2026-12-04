@@ -1,0 +1,46 @@
+{
+  "id": "performance",
+  "description": "Non-functional requirements are captured; measurable targets are checked (expected to fail on prompt v1).",
+  "text": "A ticket sales site for a concert venue. Fans browse upcoming concerts and buy up to 6 tickets per order. When popular concerts go on sale, up to 20,000 people try to buy in the first ten minutes. Pages should load quickly even then, the site should be available around the clock, and payments should be secure. We are in the EU, so personal data must be handled according to GDPR.",
+  "checks": [
+    {
+      "type": "min_items",
+      "item_type": "non_functional",
+      "count": 3
+    },
+    {
+      "type": "has_item",
+      "name": "peak load",
+      "item_type": "non_functional",
+      "keywords": [
+        "20,000",
+        "20000",
+        "concurrent",
+        "load",
+        "peak"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "GDPR",
+      "keywords": [
+        "gdpr",
+        "personal data"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "six-ticket limit",
+      "keywords": [
+        "6 tickets",
+        "six tickets",
+        "up to 6",
+        "maximum of 6"
+      ]
+    },
+    {
+      "type": "nfr_measurable",
+      "name": "every NFR states a number"
+    }
+  ]
+}

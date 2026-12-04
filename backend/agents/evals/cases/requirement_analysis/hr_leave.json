@@ -1,0 +1,50 @@
+{
+  "id": "hr_leave",
+  "description": "Internal tool with roles; payments must not be invented.",
+  "text": "Our 80-person company needs an internal leave tool. Employees request annual leave or sick leave for a date range and see how many days they have left. Each employee has one manager, who approves or rejects requests with a comment. HR can see everyone's leave, adjust balances and export a monthly report. Employees sign in with their existing company accounts.",
+  "checks": [
+    {
+      "type": "has_item",
+      "name": "request leave",
+      "keywords": [
+        "request leave",
+        "leave request",
+        "submit"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "manager approval",
+      "keywords": [
+        "approve",
+        "approval"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "HR report",
+      "keywords": [
+        "report",
+        "export"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "leave balance",
+      "keywords": [
+        "balance",
+        "days left",
+        "remaining"
+      ]
+    },
+    {
+      "type": "no_item",
+      "name": "no payroll or payments invented",
+      "keywords": [
+        "payroll",
+        "payment",
+        "salary"
+      ]
+    }
+  ]
+}

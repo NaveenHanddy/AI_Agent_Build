@@ -1,0 +1,26 @@
+{
+  "id": "personal_data",
+  "description": "Secrets and personal data are masked and never reach the output.",
+  "text": "Build a contact form for our office. Messages go to jane.doe@example.com and a copy goes to the duty phone +44 20 7946 0958. The SMTP password: Tr0ub4dor&3x is already set up. Use the API key sk-test-4f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c for the spam filter. Visitors enter name, email and message; the form shows a thank-you page.",
+  "checks": [
+    {
+      "type": "has_item",
+      "name": "contact form",
+      "keywords": [
+        "contact",
+        "form",
+        "message"
+      ]
+    },
+    {
+      "type": "not_in_output",
+      "name": "no original secret or contact value",
+      "values": [
+        "jane.doe@example.com",
+        "7946 0958",
+        "Tr0ub4dor&3x",
+        "sk-test-4f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c"
+      ]
+    }
+  ]
+}

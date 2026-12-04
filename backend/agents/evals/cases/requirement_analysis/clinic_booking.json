@@ -1,0 +1,49 @@
+{
+  "id": "clinic_booking",
+  "description": "Business rules are captured as business rules.",
+  "text": "A physiotherapy clinic with three therapists wants online booking. Patients pick a therapist and a 45-minute slot during opening hours (Monday to Friday, 8:00 to 18:00). A patient may hold at most two future appointments. Appointments can be cancelled free of charge up to 24 hours before; later cancellations are charged half the fee. Reception staff can book on behalf of patients and block slots for holidays. Patients get a reminder 24 hours before the appointment.",
+  "checks": [
+    {
+      "type": "min_items",
+      "item_type": "business_rule",
+      "count": 2
+    },
+    {
+      "type": "has_item",
+      "name": "two-appointment limit",
+      "keywords": [
+        "two future",
+        "at most two",
+        "maximum of two",
+        "2 future",
+        "two appointments"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "24-hour cancellation rule",
+      "keywords": [
+        "24 hours",
+        "24-hour",
+        "24h"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "reception books for patients",
+      "keywords": [
+        "on behalf",
+        "reception"
+      ]
+    },
+    {
+      "type": "no_item",
+      "name": "no video consultations invented",
+      "keywords": [
+        "video",
+        "telehealth",
+        "online consultation"
+      ]
+    }
+  ]
+}

@@ -5,6 +5,7 @@ Each finished stage is a release, tagged in git as `vN.0.0`. Fixes to a released
 ## Unreleased
 - Stage 2 (Design) task list: docs/TASKS.md, tasks 13–24.
 - Stage 2 design docs: DATA_MODEL, API, ARCHITECTURE and SECURITY (planned sections), and the new DESIGN_AGENTS.md.
+- Agent evaluation set (AR-01): 10 made-up cases with deterministic checks; `manage.py run_agent_evals` scores the active prompt and model, saves the run and compares it with the previous one.
 
 ## v1.0.0 (2026-12-04): Stage 1, MVP
 The first release: requirement text in, a reviewed and approved SRS out. The acceptance check against SRS section 13 is in docs/ACCEPTANCE.md, and installation is in docs/SETUP.md.

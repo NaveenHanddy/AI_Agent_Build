@@ -128,4 +128,4 @@ Same rules as Stage 1: session and CSRF, the error shape, 404 for projects the u
 | GET /designs/{id}/sql | viewer | 21 | The DDL script (database designs only), as an attachment |
 | POST /projects/{id}/workflows with `template: "design_update"` | editor | 22 | Update only the stale sections after a new requirement version is approved |
 
-Evaluation runs (task 14) have no HTTP API: they run with `manage.py run_agent_evals` and can be read in the admin.
+Evaluation runs (task 14, built) have no HTTP API: they run with `manage.py run_agent_evals` and can be read in the admin.

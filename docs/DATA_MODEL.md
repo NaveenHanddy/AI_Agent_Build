@@ -1,5 +1,5 @@
 # Data model
-Stage 1 tables are built. Stage 2 tables (below) are the design for tasks 14–22; each task builds its own, and may adjust details in its plan.
+Stage 1 tables are built. Stage 2 tables (below) are the design for tasks 15–22; each task builds its own, and may adjust details in its plan.
 All tables have id, created_at, updated_at.
 
 | Table | Key fields |
@@ -13,7 +13,8 @@ All tables have id, created_at, updated_at.
 | srs_documents | version (one per version), markdown; saved when the version is approved |
 | agent_executions | project, agent (which agent; `requirement_analysis` in Stage 1), created_by (who started it), input, status (pending, running, succeeded, failed, cancelled, interrupted), step, state, error, prompt_version, model (provider/model), started_at, finished_at |
 | ai_model_config | provider, model, purpose, active (at most one active row per purpose) |
-| ai_model_usage | execution, provider, model, purpose, input_tokens, output_tokens, duration_ms, status (success, error), error_code; one row per model call, failures included |
+| ai_model_usage | execution or eval_run (exactly one; database check), provider, model, purpose, input_tokens, output_tokens, duration_ms, status (success, error), error_code; one row per model call, failures included |
+| agent_eval_runs | agent, prompt_version, provider, model, started_by (operating-system user), status (running, finished, failed), cases_total, cases_passed, checks_total, checks_passed, results (JSON: per case, its attempts, tokens and each check's name, result and detail), input_tokens, output_tokens, finished_at; not tied to a project (docs/TESTING.md) |
 | approvals | version, user, decision (approved; rejected is reserved), comment |
 | audit_logs | user (null for system events and failed logins), project (null for account events), action, details (JSON); rows are only added, never changed |
 
@@ -48,7 +49,6 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 ## Stage 2 tables (planned)
 | Table | Task | Key fields |
 |---|---|---|
-| agent_eval_runs | 14 | agent, prompt_version, provider, model, started_by, status, cases_total, cases_passed, results (JSON: per case, each check's name, result and detail), input_tokens, output_tokens. Not tied to a project. |
 | requirement_items (new fields) | 15 | metric, target, unit (blank except for non_functional) |
 | requirement_files | 16 | project, uploaded_by, original_name (display only, never used as a path), content_type (detected from the bytes), size_bytes, sha256, storage_path (generated: `<project_id>/<uuid>`), status (extracted, failed), error, extracted_input (project_requirements, set when extraction succeeds) |
 | project_context | 18 | project, kind (requirements, architecture_decision, standard, technology), title, content, source_requirement_version or source_design_version (null for entries people write), active, created_by |
@@ -57,7 +57,6 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 | agent_tasks | 19 | workflow_run, key (unique per run, e.g. `architecture`), kind (agent, approval_gate), agent (registry name; blank for gates), depends_on (list of keys), status (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), attempts, max_attempts (default 2), execution (latest agent_executions row), output (JSON: design_version_id), error |
 | design_versions | 20, 21 | project, kind (architecture, database), number (1, 2, ... per project and kind), status (draft, approved), based_on (same kind), requirement_version (the approved one it was made from), architecture_version (for kind database: the approved architecture used), content (JSON, validated by the kind's schema in docs/DESIGN_AGENTS.md), stale_sections (JSON: section id, reason, requirement codes), execution (the run that produced it; null for an edit), created_by |
 | approvals (changed) | 19 | kind (requirement, architecture, database), decision (approved, rejected), comment, user, and exactly one subject: requirement_version or design_version. Stage 1 rows become kind `requirement`. |
-| ai_model_usage (new field) | 14 | eval_run (set instead of execution for evaluation calls) |
 
 ## Stage 2 rules (planned)
 - **Design versions** follow the requirement-version rules: an approved one is read-only, editing it creates a new draft based on it, and a draft is edited in place. Section ids (CMP-, INT-, INF-, DEC-, ENT-, TBL-) are assigned by the application, kept across versions and never reused.

@@ -47,3 +47,41 @@ class AgentExecution(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"Execution {self.pk} ({self.status})"
+
+
+class AgentEvalRun(TimeStampedModel):
+    """One run of the evaluation set for an agent (AR-01, docs/TESTING.md). Not tied to a project:
+    the cases are made-up texts in agents/evals/cases."""
+
+    class Status(models.TextChoices):
+        RUNNING = "running"
+        FINISHED = "finished"
+        FAILED = "failed"
+
+    agent = models.CharField(max_length=50)
+    prompt_version = models.CharField(max_length=50)
+    provider = models.CharField(max_length=50)
+    model = models.CharField(max_length=100)
+    started_by = models.CharField(
+        max_length=150, blank=True, default="", help_text="Operating-system user who ran the command."
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.RUNNING)
+    cases_total = models.PositiveIntegerField(default=0)
+    cases_passed = models.PositiveIntegerField(default=0)
+    checks_total = models.PositiveIntegerField(default=0)
+    checks_passed = models.PositiveIntegerField(default=0)
+    results = models.JSONField(default=list, blank=True)
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "agent_eval_runs"
+        ordering = ["-created_at", "-id"]
+
+    @property
+    def score(self) -> float:
+        return self.checks_passed / self.checks_total if self.checks_total else 0.0
+
+    def __str__(self) -> str:
+        return f"Eval {self.pk} {self.agent} {self.prompt_version} {self.provider}/{self.model}"

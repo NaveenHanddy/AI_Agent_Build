@@ -1,0 +1,44 @@
+{
+  "id": "on_premises",
+  "description": "Technical constraints: stated as technical items, no cloud services invented.",
+  "text": "A hospital laboratory needs a sample tracking system. Lab technicians scan a barcode when a sample arrives, record which tests are requested, and update the status (received, in progress, complete). Doctors look up results by patient number. The system must run entirely on the hospital's own servers with PostgreSQL and must not send any data to external services. It must integrate with the existing barcode scanners, which act as keyboards.",
+  "checks": [
+    {
+      "type": "min_items",
+      "item_type": "technical",
+      "count": 1
+    },
+    {
+      "type": "has_item",
+      "name": "on-premises constraint",
+      "keywords": [
+        "on-premises",
+        "on premises",
+        "own servers",
+        "on-prem",
+        "hospital's servers",
+        "local servers"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "barcode scanning",
+      "keywords": [
+        "barcode",
+        "scan"
+      ]
+    },
+    {
+      "type": "no_item",
+      "name": "no cloud services invented",
+      "keywords": [
+        "aws",
+        "azure",
+        "google cloud",
+        "s3",
+        "firebase",
+        "sms"
+      ]
+    }
+  ]
+}

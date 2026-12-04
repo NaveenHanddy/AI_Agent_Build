@@ -1,0 +1,42 @@
+{
+  "id": "vague_dog_walking",
+  "description": "Very vague text: the agent must ask, and mark guesses as inferred.",
+  "text": "An app like Uber but for dog walking.",
+  "checks": [
+    {
+      "type": "min_questions",
+      "count": 3
+    },
+    {
+      "type": "inferred",
+      "name": "payments are a guess",
+      "keywords": [
+        "payment",
+        "pay",
+        "card"
+      ]
+    },
+    {
+      "type": "inferred",
+      "name": "ratings are a guess",
+      "keywords": [
+        "rating",
+        "review"
+      ]
+    },
+    {
+      "type": "asks_question",
+      "name": "asks about users or platform",
+      "keywords": [
+        "platform",
+        "ios",
+        "android",
+        "mobile",
+        "web",
+        "who",
+        "walker",
+        "owner"
+      ]
+    }
+  ]
+}

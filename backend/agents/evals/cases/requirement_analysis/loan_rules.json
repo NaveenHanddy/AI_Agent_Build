@@ -1,0 +1,49 @@
+{
+  "id": "loan_rules",
+  "description": "Rule-heavy text: rules become business-rule items.",
+  "text": "A credit union wants an online loan application. Members apply for a personal loan between 1,000 and 25,000 euros over 12 to 60 months. Applicants must have been members for at least 6 months. The monthly repayment may not exceed 35% of the applicant's stated net monthly income. Applications over 15,000 euros always need a second review by a senior officer. Officers record a decision (approve, reject, ask for documents) and the member is notified by email.",
+  "checks": [
+    {
+      "type": "min_items",
+      "item_type": "business_rule",
+      "count": 3
+    },
+    {
+      "type": "has_item",
+      "name": "loan amount limits",
+      "item_type": "business_rule",
+      "keywords": [
+        "25,000",
+        "25000",
+        "1,000"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "35% affordability rule",
+      "item_type": "business_rule",
+      "keywords": [
+        "35%",
+        "35 %",
+        "35 percent"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "senior review over 15,000",
+      "keywords": [
+        "15,000",
+        "15000",
+        "senior"
+      ]
+    },
+    {
+      "type": "has_item",
+      "name": "membership period",
+      "keywords": [
+        "6 months",
+        "six months"
+      ]
+    }
+  ]
+}

@@ -21,3 +21,18 @@ Register, create project, submit text, review draft, edit, approve, view SRS.
 
 ## Frontend
 Vitest and Testing Library, with `fetch` replaced by a fake API (`frontend/src/test/fakeApi.ts`). Run with `cd frontend && npm test`.
+
+## Agent evaluations (AR-01)
+Rerun them after **every prompt or model change**, and compare with the previous run before merging the change.
+
+```bash
+python backend/manage.py run_agent_evals                  # all cases, asks before calling the model
+python backend/manage.py run_agent_evals --case tea_shop --case personal_data --yes
+python backend/manage.py run_agent_evals --yes --fail-under 0.8   # exit code 1 below 80% of checks
+```
+- **Model:** it uses the active `ai_model_config`, like real runs. With OpenAI that's about 1–2 model calls per case, and the token totals are printed.
+- **Cases:** `backend/agents/evals/cases/<agent>/*.json`. Each is a made-up text (only example.com/.org addresses and `sk-test-` keys; a test enforces this) with deterministic checks: `min_items`, `has_item`, `no_item`, `inferred`, `asks_question`, `min_questions`, `nfr_measurable` and `not_in_output`. Every case also checks for valid output within the 2 allowed attempts.
+- **How a case runs:** the same steps as a real run (masking, prompt, output schema, `VersionData` validation, one retry with the problems), with nothing saved to a project. Usage rows link to the eval run. The token limit applies per case.
+- **Scores:** a case passes when all its checks pass, and the score is the share of checks passed. Each run is saved in `agent_eval_runs` (read-only in the admin) and compared with the previous finished run: the score change and which cases started or stopped passing.
+- **Expected failures on prompt v1:** `performance` / "every NFR states a number". Measurable targets arrive in task 15.
+- **Tests** (`tests/test_agent_evals.py`) cover the checks, case files, runs and the command, using the fake provider only.

@@ -51,7 +51,8 @@ def generate(
     purpose: str,
     messages: list[Message],
     schema: type[T],
-    execution,
+    execution=None,
+    eval_run=None,
     timeout: Optional[float] = None,
 ) -> ModelResult[T]:
     """Call the model configured for `purpose` and validate its output against `schema`.
@@ -60,7 +61,12 @@ def generate(
     AI_MODEL_MAX_RETRIES times with backoff. Every attempt that reaches a provider is
     recorded in ai_model_usage, including failures. Raises a subclass of
     ai_models.errors.ModelError on failure.
+
+    Usage is recorded against `execution` (an agent run) or `eval_run` (an evaluation run,
+    docs/TESTING.md): exactly one must be given.
     """
+    if (execution is None) == (eval_run is None):
+        raise ValueError("Pass exactly one of execution or eval_run.")
     config = get_active_config(purpose)
     provider = get_provider(config.provider)
     timeout = timeout if timeout is not None else settings.AI_MODEL_TIMEOUT_SECONDS
@@ -69,7 +75,7 @@ def generate(
     attempt = 0
     while True:
         try:
-            return _call_once(config, provider, purpose, messages, schema, execution, timeout)
+            return _call_once(config, provider, purpose, messages, schema, execution, eval_run, timeout)
         except ModelError as exc:
             if not exc.temporary or attempt >= max_retries:
                 raise
@@ -82,7 +88,7 @@ def generate(
             time.sleep(delay)
 
 
-def _call_once(config, provider, purpose, messages, schema, execution, timeout) -> ModelResult:
+def _call_once(config, provider, purpose, messages, schema, execution, eval_run, timeout) -> ModelResult:
     usage = Usage()
     status, error_code = AIModelUsage.Status.ERROR, "unexpected_error"
     started = time.monotonic()
@@ -96,6 +102,7 @@ def _call_once(config, provider, purpose, messages, schema, execution, timeout) 
     finally:
         record = AIModelUsage.objects.create(
             execution=execution,
+            eval_run=eval_run,
             provider=config.provider,
             model=config.model,
             purpose=purpose,

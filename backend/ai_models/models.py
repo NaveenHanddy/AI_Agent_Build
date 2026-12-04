@@ -38,7 +38,10 @@ class AIModelUsage(TimeStampedModel):
         ERROR = "error"
 
     execution = models.ForeignKey(
-        "agents.AgentExecution", on_delete=models.CASCADE, related_name="model_usage"
+        "agents.AgentExecution", on_delete=models.CASCADE, related_name="model_usage", null=True, blank=True
+    )
+    eval_run = models.ForeignKey(
+        "agents.AgentEvalRun", on_delete=models.CASCADE, related_name="model_usage", null=True, blank=True
     )
     provider = models.CharField(max_length=50)
     model = models.CharField(max_length=100)
@@ -52,6 +55,13 @@ class AIModelUsage(TimeStampedModel):
     class Meta:
         db_table = "ai_model_usage"
         ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(execution__isnull=False, eval_run__isnull=True)
+                | Q(execution__isnull=True, eval_run__isnull=False),
+                name="ai_model_usage_execution_xor_eval_run",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.model} {self.status} ({self.input_tokens}+{self.output_tokens} tokens)"

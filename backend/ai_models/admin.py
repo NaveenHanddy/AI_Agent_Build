@@ -11,7 +11,7 @@ class AIModelConfigAdmin(admin.ModelAdmin):
 
 @admin.register(AIModelUsage)
 class AIModelUsageAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "execution", "model", "status", "input_tokens", "output_tokens", "duration_ms")
+    list_display = ("created_at", "execution", "eval_run", "model", "status", "input_tokens", "output_tokens", "duration_ms")
     list_filter = ("status", "provider", "model")
 
     def has_add_permission(self, request):
