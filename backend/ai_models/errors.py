@@ -8,10 +8,13 @@ class ModelError(Exception):
     code = "model_error"
     temporary = False  # True: a retry may succeed (task 5 retries these).
 
-    def __init__(self, message: str, usage: Optional[Usage] = None) -> None:
+    def __init__(
+        self, message: str, usage: Optional[Usage] = None, retry_after: Optional[float] = None
+    ) -> None:
         super().__init__(message)
         self.message = message
         self.usage = usage  # Tokens spent before the failure, if the provider reported any.
+        self.retry_after = retry_after  # Seconds the provider asked us to wait, if it said.
 
 
 class ModelTimeout(ModelError):
@@ -27,6 +30,18 @@ class ModelRateLimited(ModelError):
 class ModelUnavailable(ModelError):
     code = "unavailable"
     temporary = True
+
+
+class ModelQuotaExceeded(ModelError):
+    """The provider account has no quota or credit left. Retrying will not help."""
+
+    code = "quota_exceeded"
+
+
+class ModelRequestError(ModelError):
+    """The provider rejected the request itself (for example a 400). Retrying will not help."""
+
+    code = "request_rejected"
 
 
 class ModelOutputError(ModelError):

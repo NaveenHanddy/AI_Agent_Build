@@ -14,7 +14,9 @@ from ai_models.errors import (
     ModelConfigError,
     ModelError,
     ModelOutputError,
+    ModelQuotaExceeded,
     ModelRateLimited,
+    ModelRequestError,
     ModelTimeout,
     ModelUnavailable,
 )
@@ -100,6 +102,7 @@ def test_caller_can_override_timeout(fake_provider, config, execution):
     assert fake_provider.calls[0].timeout == 5
 
 
+@override_settings(AI_MODEL_MAX_RETRIES=0)
 def test_every_call_is_recorded(fake_provider, config, execution):
     fake_provider.add_json({"title": "a", "count": 1}).add_timeout().add_text("nope")
 
@@ -152,6 +155,7 @@ def test_json_that_is_not_an_object_is_rejected(fake_provider, config, execution
 # --- Provider failures ----------------------------------------------------------------
 
 
+@override_settings(AI_MODEL_MAX_RETRIES=0)
 @pytest.mark.parametrize(
     "script,error_type,code,temporary",
     [
@@ -311,3 +315,109 @@ def test_only_ai_models_imports_provider_sdks():
     ]
 
     assert offenders == []
+
+
+# --- Retries (docs/ARCHITECTURE.md: up to 3 retries with backoff for temporary errors) ---
+
+
+def test_temporary_errors_are_retried_until_success(fake_provider, config, execution, sleeps):
+    fake_provider.add_timeout().add_rate_limit().add_json({"title": "ok", "count": 1})
+
+    result = generate(execution)
+
+    assert result.output.title == "ok"
+    assert len(fake_provider.calls) == 3
+    assert len(sleeps) == 2
+    assert list(AIModelUsage.objects.order_by("id").values_list("status", "error_code")) == [
+        ("error", "timeout"), ("error", "rate_limited"), ("success", ""),
+    ]
+
+
+def test_gives_up_after_three_retries_with_last_error(fake_provider, config, execution, sleeps):
+    for _ in range(3):
+        fake_provider.add_unavailable()
+    fake_provider.add_timeout()
+    fake_provider.add_json({"title": "never reached", "count": 1})
+
+    with pytest.raises(ModelTimeout):
+        generate(execution)
+
+    assert len(fake_provider.calls) == 4
+    assert len(sleeps) == 3
+    assert AIModelUsage.objects.filter(status="error").count() == 4
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ModelOutputError("bad", ["x"]),
+        ModelConfigError("no key"),
+        ModelQuotaExceeded("no quota"),
+        ModelRequestError("rejected"),
+    ],
+    ids=lambda e: e.code,
+)
+def test_permanent_errors_are_not_retried(fake_provider, config, execution, sleeps, error):
+    fake_provider.add_error(error).add_json({"title": "never reached", "count": 1})
+
+    with pytest.raises(type(error)):
+        generate(execution)
+
+    assert len(fake_provider.calls) == 1
+    assert sleeps == []
+    assert AIModelUsage.objects.get().error_code == error.code
+
+
+@override_settings(AI_MODEL_MAX_RETRIES=0)
+def test_retries_can_be_turned_off(fake_provider, config, execution, sleeps):
+    fake_provider.add_timeout().add_json({"title": "never reached", "count": 1})
+
+    with pytest.raises(ModelTimeout):
+        generate(execution)
+
+    assert len(fake_provider.calls) == 1
+    assert sleeps == []
+
+
+@override_settings(AI_MODEL_MAX_RETRIES=1)
+def test_retry_count_comes_from_settings(fake_provider, config, execution):
+    fake_provider.add_timeout().add_timeout().add_json({"title": "never reached", "count": 1})
+
+    with pytest.raises(ModelTimeout):
+        generate(execution)
+
+    assert len(fake_provider.calls) == 2
+
+
+def test_backoff_grows_and_is_capped(monkeypatch):
+    monkeypatch.setattr(service.random, "uniform", lambda low, high: high)
+    error = ModelTimeout("slow")
+
+    delays = [service.retry_delay(attempt, error) for attempt in range(1, 8)]
+
+    assert delays[:3] == [1.0, 2.0, 4.0]
+    assert delays == sorted(delays)
+    assert max(delays) == service.RETRY_MAX_SECONDS
+
+
+def test_backoff_has_jitter(monkeypatch):
+    monkeypatch.setattr(service.random, "uniform", lambda low, high: low)
+
+    assert service.retry_delay(3, ModelTimeout("slow")) == 2.0
+
+
+def test_retry_after_is_honoured_and_capped(fake_provider, config, execution, sleeps):
+    fake_provider.add_error(ModelRateLimited("slow down", retry_after=7))
+    fake_provider.add_error(ModelRateLimited("slow down", retry_after=600))
+    fake_provider.add_json({"title": "ok", "count": 1})
+
+    generate(execution)
+
+    assert sleeps == [7, service.RETRY_MAX_SECONDS]
+
+
+def test_default_registry_has_openai_and_never_the_fake_provider():
+    providers = registry.default_providers()
+
+    assert set(providers) == {"openai"}
+    assert providers["openai"].name == "openai"

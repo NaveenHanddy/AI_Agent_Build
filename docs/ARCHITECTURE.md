@@ -23,9 +23,22 @@ React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement gra
 ## Model interface (backend/ai_models)
 - Agents call only `ai_models.service.generate(purpose, messages, schema, execution, timeout=None)`. It looks up the active config, calls the provider, validates the output against the Pydantic schema, and records one `ai_model_usage` row for every call, including failed ones.
 - Providers implement `ModelProvider.generate(messages, schema, model, timeout) -> (parsed_output, usage)` and are listed in `ai_models.registry.PROVIDERS`.
-- Errors subclass `ModelError` with a `code` and a user-readable `message`. `ModelTimeout`, `ModelRateLimited` and `ModelUnavailable` are `temporary` (retried in task 5). `ModelOutputError` (bad JSON or schema mismatch) carries `errors` to send back to the model on the one allowed retry. `ModelConfigError` means no active config or an unknown provider.
+- Errors subclass `ModelError` with a `code` and a user-readable `message`. `ModelTimeout`, `ModelRateLimited` and `ModelUnavailable` are `temporary`. `ModelOutputError` (bad JSON, schema mismatch, incomplete or empty reply) carries `errors` to send back to the model on the agent's one allowed retry. `ModelConfigError` (no active config, unknown provider, missing or rejected API key, unknown model), `ModelQuotaExceeded` and `ModelRequestError` are permanent.
+- Retries live in `service.generate()`, not in providers, so every provider behaves the same and every attempt gets its own usage row. Temporary errors are retried up to `AI_MODEL_MAX_RETRIES` (default 3) times. The wait doubles from 1 s with jitter, capped at 20 s; a provider's `Retry-After` is used instead when given (same cap). Permanent errors are not retried.
+- OpenAI (`providers/openai_provider.py`): Responses API with the Pydantic schema as a JSON-schema output format, `store=False`, per-request timeout, SDK retries off (`max_retries=0`). Key from `OPENAI_API_KEY`; if empty, calls fail before any request. Error mapping:
+
+| OpenAI | Model error | Retried |
+|---|---|---|
+| Timeout | ModelTimeout | yes |
+| Connection error, 5xx, 408, failed response | ModelUnavailable | yes |
+| 429 | ModelRateLimited (with Retry-After) | yes |
+| 429 `insufficient_quota` | ModelQuotaExceeded | no |
+| 401, 403, 404 | ModelConfigError | no |
+| Other 4xx | ModelRequestError | no |
+
+- Error messages are fixed text and never contain the API key or the provider's response body (which can echo user text). Logs record only status, error code and request id.
 - Tests use `FakeProvider` (`ai_models/providers/fake.py`), installed for every test by `tests/conftest.py`. The real registry never contains it.
-- Default timeout: `AI_MODEL_TIMEOUT_SECONDS` (60).
-- Retries: up to 3 with backoff for temporary errors; then mark the run failed with a readable message.
+- Default timeout per attempt: `AI_MODEL_TIMEOUT_SECONDS` (60).
+- Retries: up to 3 retries (4 attempts) with backoff for temporary errors; then mark the run failed with a readable message. Details under Model interface.
 - Ollama is not built in Stage 1; the interface must allow adding it.
 - A run saves its state after each step so it can resume. A crashed worker's run is marked interrupted and can be restarted by the user.

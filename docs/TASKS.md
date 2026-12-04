@@ -3,7 +3,7 @@
 - [x] 2. Accounts: register, login, logout
 - [x] 3. Projects and members, with access-control tests
 - [x] 4. Model interface, fake provider, usage logging
-- [ ] 5. OpenAI client with retries and timeouts
+- [x] 5. OpenAI client with retries and timeouts
 - [ ] 6. Requirement input, versions and items
 - [ ] 7. Requirement agent schema and LangGraph graph (fake provider), including masking of secrets and personal data before any model call (docs/SECURITY.md, AR-08)
 - [ ] 8. Celery and Redis, run status, cancel, resume

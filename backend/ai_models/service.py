@@ -1,4 +1,6 @@
 """The single entry point for model calls. Agents call generate(); nothing else calls providers."""
+import logging
+import random
 import time
 from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
@@ -11,7 +13,13 @@ from ai_models.models import AIModelConfig, AIModelUsage
 from ai_models.registry import get_provider
 from ai_models.types import Message, Usage
 
+logger = logging.getLogger(__name__)
+
 T = TypeVar("T", bound=BaseModel)
+
+# Backoff between retries of temporary errors (docs/ARCHITECTURE.md).
+RETRY_BASE_SECONDS = 1.0
+RETRY_MAX_SECONDS = 20.0
 
 
 @dataclass
@@ -30,6 +38,14 @@ def get_active_config(purpose: str) -> AIModelConfig:
     return config
 
 
+def retry_delay(attempt: int, error: ModelError) -> float:
+    """Seconds to wait before retry number `attempt` (1-based)."""
+    if error.retry_after is not None:
+        return min(max(error.retry_after, 0.0), RETRY_MAX_SECONDS)
+    ceiling = min(RETRY_BASE_SECONDS * 2 ** (attempt - 1), RETRY_MAX_SECONDS)
+    return ceiling * random.uniform(0.5, 1.0)
+
+
 def generate(
     *,
     purpose: str,
@@ -40,13 +56,33 @@ def generate(
 ) -> ModelResult[T]:
     """Call the model configured for `purpose` and validate its output against `schema`.
 
-    Every call that reaches a provider is recorded in ai_model_usage, including failures.
-    Raises a subclass of ai_models.errors.ModelError on failure.
+    Temporary errors (timeout, rate limit, unavailable) are retried up to
+    AI_MODEL_MAX_RETRIES times with backoff. Every attempt that reaches a provider is
+    recorded in ai_model_usage, including failures. Raises a subclass of
+    ai_models.errors.ModelError on failure.
     """
     config = get_active_config(purpose)
     provider = get_provider(config.provider)
     timeout = timeout if timeout is not None else settings.AI_MODEL_TIMEOUT_SECONDS
+    max_retries = settings.AI_MODEL_MAX_RETRIES
 
+    attempt = 0
+    while True:
+        try:
+            return _call_once(config, provider, purpose, messages, schema, execution, timeout)
+        except ModelError as exc:
+            if not exc.temporary or attempt >= max_retries:
+                raise
+            attempt += 1
+            delay = retry_delay(attempt, exc)
+            logger.warning(
+                "Model call failed (%s); retry %d of %d in %.1fs",
+                exc.code, attempt, max_retries, delay,
+            )
+            time.sleep(delay)
+
+
+def _call_once(config, provider, purpose, messages, schema, execution, timeout) -> ModelResult:
     usage = Usage()
     status, error_code = AIModelUsage.Status.ERROR, "unexpected_error"
     started = time.monotonic()

@@ -90,9 +90,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Model interface (backend/ai_models). Model names come from the ai_model_config table;
 # OPENAI_MODEL is only the default for `manage.py seed_model_config`.
 OPENAI_MODEL = env("OPENAI_MODEL", default="")
+OPENAI_API_KEY = env("OPENAI_API_KEY", default="")  # Secret: never log it.
 AI_MODEL_TIMEOUT_SECONDS = env.int("AI_MODEL_TIMEOUT_SECONDS", default=60)
 if AI_MODEL_TIMEOUT_SECONDS <= 0:
     raise ImproperlyConfigured("AI_MODEL_TIMEOUT_SECONDS must be positive.")
+AI_MODEL_MAX_RETRIES = env.int("AI_MODEL_MAX_RETRIES", default=3)
+if AI_MODEL_MAX_RETRIES < 0:
+    raise ImproperlyConfigured("AI_MODEL_MAX_RETRIES must not be negative.")
 
 # Session authentication with CSRF protection (docs/ARCHITECTURE.md).
 SESSION_COOKIE_HTTPONLY = True

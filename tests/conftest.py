@@ -79,3 +79,13 @@ def fake_provider(monkeypatch):
     fake = FakeProvider()
     monkeypatch.setattr(registry, "PROVIDERS", {"fake": fake})
     return fake
+
+
+@pytest.fixture(autouse=True)
+def sleeps(monkeypatch):
+    """Retry backoff never really sleeps in tests; the requested delays are collected here."""
+    from ai_models import service
+
+    delays: list[float] = []
+    monkeypatch.setattr(service.time, "sleep", delays.append)
+    return delays
