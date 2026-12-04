@@ -1,7 +1,8 @@
 # AI Software Development Platform
 
-Multi-agent platform that turns software requirements into software. **We are building Stage 1 (MVP) only**:
-login, projects, model interface, Requirement Analysis Agent, review screen, versions, usage logs.
+Multi-agent platform that turns software requirements into software. **We are building Stage 2 (Design)**, on top of the finished Stage 1 (v1.0.0):
+file input, SRS export, measurable NFRs, agent evals, project context, orchestrator, architecture and database agents
+(docs/TASKS.md, tasks 13–24).
 
 ## Read before working
 - docs/TASKS.md: what to build next. Do one task at a time.
@@ -21,7 +22,7 @@ Ubuntu, Python, Django, Django Ninja, PostgreSQL, Celery, Redis, LangGraph, Open
 - Never read, print or commit `.env`. Add new variables to `.env.example`.
 - Tests never call a real model; use the fake provider.
 - Do not delete or weaken a test to make it pass.
-- Do not add features from later stages.
+- Do not add features from stages after Stage 2 (Git, Docker sandbox, coding agents, Ollama).
 - Ask before adding a dependency.
 
 ## Versions

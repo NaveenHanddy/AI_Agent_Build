@@ -11,3 +11,23 @@
 - [x] 10. React screens: login, projects, input, review, approve
 - [x] 11. Playwright journey and audit logs
 - [x] 12. Check against SRS section 13; write setup guide (docs/ACCEPTANCE.md, docs/SETUP.md)
+
+# Stage 2 tasks: Design (SRS 16.3; AR-01, AR-04, AR-09, AR-10)
+Decisions (approved 2026-12-04):
+- **Orchestrator:** our own, with its state in PostgreSQL, run through the existing Celery task. Not one LangGraph graph per workflow.
+- **Eval runs on the real model:** a manual command only, because they spend tokens.
+- **Dependencies, accepted in principle:** `pypdf` and `python-docx` (16), `python-docx` and WeasyPrint for PDF (17), `mermaid` in the frontend (23). Confirm each in its task.
+- **Out of scope:** Git, the Docker sandbox and coding agents (Stage 3), traceability beyond design (AR-03, Stage 3), and Ollama (Stage 5).
+
+- [ ] 13. Stage 2 design docs: ARCHITECTURE, DATA_MODEL and API for workflow runs and steps, approvals of every type, architecture and database documents, and project context; output schemas for the two new agents (docs only)
+- [ ] 14. Agent evaluation set (AR-01): made-up requirement texts with checks; `run_agent_evals` scores a prompt or model and saves the result with prompt and model version; fake provider in tests, real model run by hand
+- [ ] 15. Measurable non-functional requirements (AR-10): metric, target and unit on NFR items; prompt v2, validation, edit fields, SRS output; existing NFRs flagged "needs a target"; re-run the evals
+- [ ] 16. File input (AR-09): upload PDF, DOCX, Markdown or text (including an existing SRS); extracted text becomes a requirement input; type and size limits; files are untrusted data (AR-05)
+- [ ] 17. SRS export (FR-004): DOCX and PDF of an approved version's frozen SRS; draft exports watermarked
+- [ ] 18. Project context (FR-019): approved requirements, architecture decisions, standards and technology choices per project; context assembled for each agent; input hashes so unchanged inputs are not analysed again; isolated per project
+- [ ] 19. Orchestrator (FR-016, FR-024): workflow runs and steps with dependencies on agent_executions and the agent registry; order, retries, resume, execution log; owner approval gates; approval history for all types (requirement approval moves onto it)
+- [ ] 20. Architecture Design Agent (FR-005): stack recommendations with reasons, high- and low-level architecture, components, integrations, infrastructure, component and data-flow diagrams (Mermaid); traced to requirement codes; versioned documents with review, edit and approval
+- [ ] 21. Database Design Agent (FR-006): entities, tables, keys, relationships, indexes, constraints, ER diagram (Mermaid), SQL scripts (generated, never run); code-based consistency check fed back to the agent once; versioned documents with review, edit and approval
+- [ ] 22. Change requests (AR-04): when a new requirement version is approved, mark only the affected design sections stale and re-run with just the changes; approved designs are never overwritten (a new draft instead)
+- [ ] 23. Screens: workflow progress and approval gates, architecture and database review, edit and approval with diagrams, stale markers, upload and export
+- [ ] 24. Stage 2 acceptance check: extend the browser journey (upload, then requirements, architecture, database and export), check against the Stage 2 parts of the SRS, update SETUP.md
