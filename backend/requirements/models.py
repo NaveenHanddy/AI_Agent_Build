@@ -43,6 +43,14 @@ class RequirementVersion(TimeStampedModel):
         ProjectRequirement, on_delete=models.PROTECT, related_name="versions"
     )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    based_on = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="derived_versions",
+        help_text="The version an edit started from. Empty for a version made by an analysis.",
+    )
     # Everything the analysis produced except the requirements themselves, which are
     # stored as RequirementItem rows: overview, modules, dependencies, assumptions,
     # clarification_questions (requirements.schemas.VersionContent).
@@ -104,3 +112,34 @@ class RequirementItem(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.code} {self.title}"
+
+
+class Approval(TimeStampedModel):
+    class Decision(models.TextChoices):
+        APPROVED = "approved"
+        REJECTED = "rejected"  # Reserved: Stage 1 has no reject endpoint.
+
+    version = models.ForeignKey(RequirementVersion, on_delete=models.CASCADE, related_name="approvals")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    decision = models.CharField(max_length=20, choices=Decision.choices)
+    comment = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "approvals"
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.decision} v{self.version.number} by {self.user}"
+
+
+class SrsDocument(TimeStampedModel):
+    """The SRS markdown frozen when a version is approved. Drafts are rendered on request."""
+
+    version = models.OneToOneField(RequirementVersion, on_delete=models.CASCADE, related_name="srs_document")
+    markdown = models.TextField()
+
+    class Meta:
+        db_table = "srs_documents"
+
+    def __str__(self) -> str:
+        return f"SRS for {self.version}"

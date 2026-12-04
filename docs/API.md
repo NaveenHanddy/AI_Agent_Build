@@ -69,7 +69,22 @@ Rules:
 Version: `{"id", "project_id", "number", "status": "draft"|"approved", "source_input_id", "content": {overview, modules, dependencies, assumptions, clarification_questions}, "items": [...], "created_by", "created_at", "updated_at"}`.
 Item: `{"code", "type", "module", "title", "description", "priority", "source", "status": "active"|"removed", "acceptance_criteria": [...]}`.
 
-Requirement text is stored exactly as sent and never edited. Versions are created by the analysis (task 7) and by editing (task 9), not through this API. Editing and approving versions come in task 9.
+Requirement text is stored exactly as sent and never edited. Versions are created by an analysis or by editing an approved version.
+
+## Editing, approval and SRS
+| Endpoint | Role | Body | Success | Errors |
+|---|---|---|---|---|
+| PATCH /versions/{id} | editor | `{content, items, updated_at?}`: the full version. Existing items keep their `code`; items without one are new and get the next code. | 200 the same draft, changed in place; 201 a new draft when the version was approved | 403, 404, 409 (archived project, or `updated_at` no longer matches), 422 (invalid data, with the problems in the message) |
+| POST /versions/{id}/approve | owner | `{comment?}` | 200 the approved version | 403, 404, 409 (already approved, archived project), 422 (no active items) |
+| GET /versions/{id}/srs | viewer | none | 200 `{version_id, number, status, markdown}` | 404 |
+
+- Items left out of an edit are kept with status `removed` (for an approved base, only its active items), so their codes are never reused.
+- An approved version is read-only; editing it creates a new draft with `based_on_id` set to it.
+- `updated_at` is optional: send the value from GET to get 409 instead of overwriting someone else's change.
+- Approving saves an `approvals` row and freezes the SRS markdown in `srs_documents`. A draft's SRS is rendered on request and marked as a draft.
+- SRS markdown escapes HTML and markdown syntax from content, but the UI must still render it with raw HTML disabled.
+
+Version responses (list and detail) also have `based_on_id` and `approval` (`{user, decision, comment, created_at}` or null); the detail has `changes` (`{based_on_number, added, removed, changed}` item codes compared with the base version, or null).
 
 ## Analyses and usage
 | Endpoint | Role | Body | Success | Errors |

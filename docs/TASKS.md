@@ -7,7 +7,7 @@
 - [x] 6. Requirement input, versions and items
 - [x] 7. Requirement agent schema and LangGraph graph (fake provider), including masking of secrets and personal data before any model call (docs/SECURITY.md, AR-08)
 - [x] 8. Celery and Redis, run status, cancel, resume
-- [ ] 9. Edit, approve, version history, SRS markdown
+- [x] 9. Edit, approve, version history, SRS markdown
 - [ ] 10. React screens: login, projects, input, review, approve
 - [ ] 11. Playwright journey and audit logs
 - [ ] 12. Check against SRS section 13; write setup guide

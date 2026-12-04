@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 
 from ninja import Schema
 from pydantic import Field
@@ -36,6 +37,8 @@ class VersionSummaryOut(Schema):
     number: int
     status: str
     source_input_id: int
+    based_on_id: Optional[int]
+    approval: Optional["ApprovalOut"]
     item_count: int
     created_by: UserRef
     created_at: datetime
@@ -48,8 +51,48 @@ class VersionOut(Schema):
     number: int
     status: str
     source_input_id: int
+    based_on_id: Optional[int]
+    approval: Optional["ApprovalOut"]
+    changes: Optional["ChangesOut"]
     content: dict
     items: list[ItemOut]
     created_by: UserRef
     created_at: datetime
     updated_at: datetime
+
+
+class ApprovalOut(Schema):
+    user: UserRef
+    decision: str
+    comment: str
+    created_at: datetime
+
+
+class ChangesOut(Schema):
+    based_on_number: int
+    added: list[str]
+    removed: list[str]
+    changed: list[str]
+
+
+class VersionEditIn(Schema):
+    content: dict
+    items: list[dict]
+    updated_at: Optional[datetime] = Field(
+        default=None, description="The version's updated_at when you loaded it; 409 if it changed since."
+    )
+
+
+class ApproveIn(Schema):
+    comment: str = Field(default="", max_length=5000)
+
+
+class SrsOut(Schema):
+    version_id: int
+    number: int
+    status: str
+    markdown: str
+
+
+VersionSummaryOut.model_rebuild()
+VersionOut.model_rebuild()
