@@ -10,4 +10,4 @@
 - [x] 9. Edit, approve, version history, SRS markdown
 - [x] 10. React screens: login, projects, input, review, approve
 - [x] 11. Playwright journey and audit logs
-- [ ] 12. Check against SRS section 13; write setup guide
+- [x] 12. Check against SRS section 13; write setup guide (docs/ACCEPTANCE.md, docs/SETUP.md)

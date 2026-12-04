@@ -9,7 +9,7 @@ React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement gra
 - backend/accounts: users, login
 - backend/projects: projects, members
 - backend/requirements: inputs, versions, SRS, approval
-- backend/agents: agent_executions table; requirement_agent/: graph, prompts, schemas, masking, runner
+- backend/agents: agent_executions table; registry.py (agent name -> runner); requirement_agent/: graph, prompts, schemas, masking, runner
 - backend/ai_models: provider interface, OpenAI client, fake client, usage logging
 - backend/audit: audit_logs (append-only), `record()`, owner-only read endpoint
 - frontend/: React + TypeScript (Vite); see Frontend below
@@ -26,6 +26,8 @@ React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement gra
 - Time limit: `AGENT_RUN_TIME_LIMIT_SECONDS` (600) soft limit, which fails the run readably; Celery kills the task 30 s later.
 - Crashed worker: tasks are acknowledged on receipt and never redelivered. A run still `running` more than time limit + 90 s after its last update is marked `interrupted` when it is read, resumed or blocks a new run.
 - Resume (failed, interrupted, cancelled): back to `pending` and queued again. It continues from the saved state: saved valid output -> validate and save without a model call; saved masked text -> analyze; otherwise check_input. Attempts and the token budget start fresh.
+- Agents: each run names its `agent`, and the Celery task runs the runner registered for it in `agents.registry` (an unknown name fails the run readably). A new agent adds a runner; status, cancel, resume, usage and audit work unchanged.
+- Deployment: nginx serves `frontend/dist` and proxies `/api` and `/admin` to Gunicorn; a Celery worker runs analyses (docs/SETUP.md, deploy/).
 - Broker: Redis (`REDIS_URL`); no result backend, status lives in agent_executions. Tests run tasks eagerly and need no Redis.
 - Provider interface: `generate(messages, schema, model, timeout) -> (parsed_output, usage)`.
 - Model names come from configuration, never from code: the active `ai_model_config` row for a purpose. `manage.py seed_model_config` creates it from `OPENAI_MODEL` (safe to rerun). Without it, calls fail with a message that says to run the command.

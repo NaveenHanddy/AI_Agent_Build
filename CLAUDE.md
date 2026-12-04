@@ -28,6 +28,7 @@ Ubuntu, Python, Django, Django Ninja, PostgreSQL, Celery, Redis, LangGraph, Open
 Tests pass, migrations are included, docs are updated, and the task is ticked in docs/TASKS.md.
 
 ## Commands
+Full install, production and troubleshooting: docs/SETUP.md.
 Update this list as the project is set up.
 - Setup: `python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt`
 - Activate: `source .venv/bin/activate`

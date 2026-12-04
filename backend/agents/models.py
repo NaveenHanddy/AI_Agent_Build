@@ -5,7 +5,7 @@ from common.models import TimeStampedModel
 
 
 class AgentExecution(TimeStampedModel):
-    """One agent run (docs/DATA_MODEL.md). Behaviour and API arrive in tasks 7 and 8."""
+    """One agent run (docs/DATA_MODEL.md). `agent` names the runner in agents.registry."""
 
     class Status(models.TextChoices):
         PENDING = "pending"
@@ -25,6 +25,11 @@ class AgentExecution(TimeStampedModel):
         blank=True,
         related_name="+",
         help_text="Who started the run. The draft version it saves is credited to them.",
+    )
+    agent = models.CharField(
+        max_length=50,
+        default="requirement_analysis",
+        help_text="Which agent this run is for; see agents.registry.",
     )
     input = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)

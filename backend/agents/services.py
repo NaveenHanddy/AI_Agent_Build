@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from agents.models import AgentExecution
+from agents.registry import REQUIREMENT_ANALYSIS
 from audit.services import record_for_project_id
 from projects.models import Project
 from requirements.models import ProjectRequirement
@@ -59,6 +60,7 @@ def start_analysis(project: Project, user, source_input_id: Optional[int], answe
         _check_no_active_run(project)
         execution = AgentExecution.objects.create(
             project=project,
+            agent=REQUIREMENT_ANALYSIS,
             created_by=user,
             input={"source_input_id": source.id, "answers": answers},
         )

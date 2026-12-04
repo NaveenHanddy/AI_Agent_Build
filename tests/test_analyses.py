@@ -567,3 +567,34 @@ def test_usage_is_isolated_per_project(api_for, fake_provider, config, project, 
 
 def test_usage_requires_login(api_for, project):
     assert api_for(None).get(f"/api/projects/{project.id}/usage").status_code == 401
+
+
+# --- Agent registry -------------------------------------------------------------------
+
+
+def test_runs_record_their_agent_and_use_its_runner(api_for, fake_provider, config, project, source, editor, run_tasks, monkeypatch):
+    from agents import registry
+
+    used = []
+    original = registry.RUNNERS[registry.REQUIREMENT_ANALYSIS]
+    monkeypatch.setitem(registry.RUNNERS, registry.REQUIREMENT_ANALYSIS, lambda e: used.append(e.pk) or original(e))
+    fake_provider.add_json(good_output())
+
+    with run_tasks():
+        run = start(api_for(editor), project).json()
+
+    assert AgentExecution.objects.get(pk=run["id"]).agent == "requirement_analysis"
+    assert used == [run["id"]]
+    assert get(api_for(editor), run["id"])["status"] == "succeeded"
+
+
+def test_run_for_an_unknown_agent_fails_readably(fake_provider, config, project, source, editor):
+    from agents.tasks import run_analysis
+
+    execution = AgentExecution.objects.create(project=project, created_by=editor, agent="no_such_agent", input={"source_input_id": source.id})
+
+    run_analysis(execution.pk)
+
+    execution.refresh_from_db()
+    assert (execution.status, execution.error) == ("failed", "This run is for an agent that is not available.")
+    assert fake_provider.calls == []

@@ -2,6 +2,7 @@ celery[redis]==5.7.0
 Django==5.2.20
 django-environ==0.14.0
 django-ninja==1.8.0
+gunicorn==27.0.1
 langgraph==1.2.25
 openai==3.63.0
 psycopg[binary]==3.3.9

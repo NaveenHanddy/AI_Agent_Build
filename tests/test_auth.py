@@ -229,3 +229,15 @@ def test_me_requires_login(client):
 def test_user_has_timestamps(user):
     assert user.created_at is not None
     assert user.updated_at >= user.created_at
+
+
+def test_createsuperuser_works_with_the_custom_user(db, monkeypatch):
+    """docs/SETUP.md tells admins to run createsuperuser."""
+    from django.contrib.auth import get_user_model
+    from django.core.management import call_command
+
+    monkeypatch.setenv("DJANGO_SUPERUSER_PASSWORD", PASSWORD)
+    call_command("createsuperuser", interactive=False, username="admin", email="admin@example.com", verbosity=0)
+
+    admin = get_user_model().objects.get(username="admin")
+    assert admin.is_superuser and admin.is_staff and admin.check_password(PASSWORD)

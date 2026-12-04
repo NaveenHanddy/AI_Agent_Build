@@ -1,4 +1,6 @@
 # Start here
+To install and run the finished Stage 1 app, follow docs/SETUP.md. The steps below are for building it with Claude Code.
+
 1. Install Claude Code (follow the official docs at https://code.claude.com/docs) and sign in with your Pro account.
 2. Unzip into an empty project folder. `.claude`, `.env.example` and `.gitignore` are hidden files.
 3. Run `git init`, then `cp .env.example .env` and fill in your values.

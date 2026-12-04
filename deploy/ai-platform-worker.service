@@ -1,0 +1,19 @@
+# systemd unit for the Celery worker that runs analyses. Copy to /etc/systemd/system/ (docs/SETUP.md).
+[Unit]
+Description=AI Software Development Platform: worker (Celery)
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User=aiplatform
+Group=aiplatform
+WorkingDirectory=/srv/ai-platform/backend
+ExecStart=/srv/ai-platform/.venv/bin/celery -A config worker -l info --concurrency 2
+# Let a running analysis reach its time limit before the worker is killed on stop.
+TimeoutStopSec=660
+KillSignal=SIGTERM
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
