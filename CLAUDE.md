@@ -24,6 +24,12 @@ Ubuntu, Python, Django, Django Ninja, PostgreSQL, Celery, Redis, LangGraph, Open
 - Do not add features from later stages.
 - Ask before adding a dependency.
 
+## Versions
+- Each finished stage is released as an annotated git tag, `vN.0.0` for stage N (Stage 1 is `v1.0.0`), after its acceptance check passes.
+- Fixes to a released stage are `vN.0.1`, `vN.0.2` and so on.
+- Every release gets a dated entry in CHANGELOG.md. Changes not yet released are listed under "Unreleased".
+- Never move or delete a tag that has been pushed.
+
 ## Definition of done
 Tests pass, migrations are included, docs are updated, and the task is ticked in docs/TASKS.md.
 

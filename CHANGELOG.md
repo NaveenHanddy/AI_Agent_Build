@@ -1,0 +1,38 @@
+# Changelog
+
+Each finished stage is a release, tagged in git as `vN.0.0`. Fixes to a released stage are `vN.0.1`, `vN.0.2` and so on. See "Versions" in CLAUDE.md.
+
+## Unreleased
+- Stage 2 (Design) task list: docs/TASKS.md, tasks 13–24.
+
+## v1.0.0 (2026-12-04): Stage 1, MVP
+The first release: requirement text in, a reviewed and approved SRS out. The acceptance check against SRS section 13 is in docs/ACCEPTANCE.md, and installation is in docs/SETUP.md.
+
+- **Accounts:** register, log in, log out; session authentication with CSRF protection.
+- **Projects:** create, edit, archive and restore; members with owner, editor and viewer roles; project data isolated per user.
+- **Model interface:**
+  - provider interface, OpenAI provider and a fake provider for tests
+  - configuration from the `ai_model_config` table
+  - retries with backoff, timeouts, and token usage recorded for every call
+- **Requirement Analysis Agent:**
+  - a LangGraph graph with schema-validated output and one retry with errors
+  - secrets and personal data masked before any model call
+  - token and time limits
+- **Analysis runs:**
+  - run by Celery and Redis, with status polling, cancel and resume
+  - runs whose worker died are marked interrupted
+  - an agent registry for future agents
+- **Requirements:**
+  - submitted text is never changed
+  - numbered versions with stable item codes (FR-, NFR-, BR-, TR-)
+  - drafts are edited in place; editing an approved version creates a new draft
+  - owner approval
+  - SRS markdown frozen at approval
+- **Usage and audit:** per-run usage totals; an append-only audit log with an owner-only Activity view.
+- **Web app:** React screens for login, projects, members, requirement input, analysis status, review and edit, approval, SRS view and download, usage and activity.
+- **Tests:**
+  - backend: 327 tests (pytest, PostgreSQL)
+  - frontend: 40 tests (Vitest)
+  - a browser journey (Playwright)
+  - no test calls a real model
+- **Deployment:** nginx, Gunicorn and Celery under systemd (examples in `deploy/`), with HTTPS proxy settings and logs to stderr.
