@@ -9,5 +9,5 @@
 - [x] 8. Celery and Redis, run status, cancel, resume
 - [x] 9. Edit, approve, version history, SRS markdown
 - [x] 10. React screens: login, projects, input, review, approve
-- [ ] 11. Playwright journey and audit logs
+- [x] 11. Playwright journey and audit logs
 - [ ] 12. Check against SRS section 13; write setup guide

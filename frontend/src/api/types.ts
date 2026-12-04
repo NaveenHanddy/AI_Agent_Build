@@ -154,3 +154,16 @@ export interface Srs {
 
 export const ACTIVE_RUN: RunStatus[] = ["pending", "running"];
 export const RESUMABLE_RUN: RunStatus[] = ["failed", "interrupted", "cancelled"];
+
+export interface AuditEntry {
+  id: number;
+  action: string;
+  user: UserRef | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AuditPage {
+  entries: AuditEntry[];
+  next_before: number | null;
+}

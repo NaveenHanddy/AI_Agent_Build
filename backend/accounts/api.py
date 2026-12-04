@@ -11,6 +11,8 @@ from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
+
+from audit.services import record
 from django.middleware.csrf import get_token
 from ninja import Router, Status
 from ninja.errors import HttpError
@@ -73,6 +75,7 @@ def register(request, data: RegisterIn):
     try:
         with transaction.atomic():
             user.save()
+            record("user.registered", user=user)
     except IntegrityError:
         raise HttpError(409, "That username or email is already taken.")
 
@@ -85,13 +88,16 @@ def login_view(request, data: LoginIn):
     enforce_csrf(request)
     user = authenticate(request, username=data.login.strip(), password=data.password)
     if user is None:
+        record("user.login_failed", login=data.login.strip()[:150])
         raise ApiError(401, "invalid_credentials", "Invalid login or password.")
     login(request, user)
+    record("user.logged_in", user=user)
     return Status(200, user)
 
 
 @router.post("/logout", response={204: None, 401: ErrorOut, 403: ErrorOut}, auth=django_auth)
 def logout_view(request):
+    record("user.logged_out", user=request.auth)
     logout(request)
     return Status(204, None)
 

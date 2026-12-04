@@ -96,3 +96,10 @@ Version responses (list and detail) also have `based_on_id` and `approval` (`{us
 | GET /projects/{id}/usage | viewer | none | 200 `{totals: {runs, model_calls, input_tokens, output_tokens, duration_ms}, runs: [...]}`; latest 100 runs, newest first, each with its own token counts | 404 |
 
 Run: `{"id", "project_id", "status", "step", "error", "source_input_id", "version_id", "model", "prompt_version", "created_by", "created_at", "started_at", "finished_at", "model_calls", "input_tokens", "output_tokens"}`. Statuses: pending, running, succeeded, failed, cancelled, interrupted. Poll GET /analyses/{id} until the status is not pending or running; `version_id` is set when it succeeded and `error` is readable when it did not.
+
+## Activity (audit log)
+| Endpoint | Role | Body | Success | Errors |
+|---|---|---|---|---|
+| GET /projects/{id}/audit?before= | owner | none | 200 `{entries: [{id, action, user, details, created_at}], next_before}`; newest first, 100 per page; pass `before=<next_before>` for the next page (`next_before` is null on the last page) | 403 (editor, viewer), 404, 422 (`before` < 1) |
+
+Actions and their details are listed in docs/DATA_MODEL.md. Account events (register, login, logout) have no project and are visible only in the Django admin, which is read-only for audit logs.

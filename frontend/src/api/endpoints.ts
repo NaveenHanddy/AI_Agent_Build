@@ -1,6 +1,7 @@
 import { ensureCsrf, request, send } from "./client";
 import type {
   Analysis,
+  AuditPage,
   ItemInput,
   Member,
   Project,
@@ -53,6 +54,8 @@ export const api = {
   cancelAnalysis: (id: number) => request<Analysis>("POST", `/analyses/${id}/cancel`),
   resumeAnalysis: (id: number) => request<Analysis>("POST", `/analyses/${id}/resume`),
   getUsage: (projectId: number) => request<Usage>("GET", `/projects/${projectId}/usage`),
+  getAudit: (projectId: number, before?: number) =>
+    request<AuditPage>("GET", `/projects/${projectId}/audit${before ? `?before=${before}` : ""}`),
 
   // Versions.
   listVersions: (projectId: number) => request<VersionSummary[]>("GET", `/projects/${projectId}/versions`),

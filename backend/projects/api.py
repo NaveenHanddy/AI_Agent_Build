@@ -7,6 +7,8 @@ from typing import Literal, Optional
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+
+from audit.services import record
 from ninja import Query, Router, Status
 from ninja.errors import HttpError
 
@@ -54,6 +56,7 @@ def create_project(request, data: ProjectIn):
             name=data.name, description=data.description, owner=request.auth
         )
         ProjectMember.objects.create(project=project, user=request.auth, role=Role.OWNER)
+        record("project.created", user=request.auth, project=project)
     return Status(201, _project_out(project, Role.OWNER))
 
 
@@ -81,9 +84,17 @@ def update_project(request, project_id: int, data: ProjectPatch):
     if edits_content and final_status == Project.Status.ARCHIVED:
         raise HttpError(409, "Archived projects cannot be edited. Restore the project first.")
 
+    old_status = project.status
     for field, value in changes.items():
         setattr(project, field, value)
-    project.save(update_fields=[*changes.keys(), "updated_at"])
+    with transaction.atomic():
+        project.save(update_fields=[*changes.keys(), "updated_at"])
+        fields = sorted(changes.keys() - {"status"})
+        if fields:
+            record("project.updated", user=request.auth, project=project, fields=fields)
+        if project.status != old_status:
+            action = "project.archived" if project.status == Project.Status.ARCHIVED else "project.restored"
+            record(action, user=request.auth, project=project)
     return Status(200, _project_out(project, membership.role))
 
 
@@ -107,6 +118,10 @@ def add_member(request, project_id: int, data: MemberIn):
     try:
         with transaction.atomic():
             member = ProjectMember.objects.create(project_id=project_id, user=user, role=data.role)
+            record(
+                "member.added", user=request.auth, project=member.project,
+                member_id=user.id, member=user.username, role=data.role,
+            )
     except IntegrityError:
         raise HttpError(409, "That user is already a member of this project.")
     return Status(201, member)
@@ -129,13 +144,26 @@ def _target_member(project_id: int, user_id: int) -> ProjectMember:
 def update_member(request, project_id: int, user_id: int, data: MemberPatch):
     get_membership(request.auth, project_id, Role.OWNER)
     member = _target_member(project_id, user_id)
+    old_role = member.role
     member.role = data.role
-    member.save(update_fields=["role", "updated_at"])
+    with transaction.atomic():
+        member.save(update_fields=["role", "updated_at"])
+        if old_role != data.role:
+            record(
+                "member.role_changed", user=request.auth, project=member.project,
+                member_id=member.user_id, member=member.user.username, **{"from": old_role, "to": data.role},
+            )
     return Status(200, member)
 
 
 @router.delete("/{int:project_id}/members/{int:user_id}", response={204: None, **ERRORS})
 def remove_member(request, project_id: int, user_id: int):
-    get_membership(request.auth, project_id, Role.OWNER)
-    _target_member(project_id, user_id).delete()
+    membership = get_membership(request.auth, project_id, Role.OWNER)
+    member = _target_member(project_id, user_id)
+    with transaction.atomic():
+        member.delete()
+        record(
+            "member.removed", user=request.auth, project=membership.project,
+            member_id=member.user_id, member=member.user.username, role=member.role,
+        )
     return Status(204, None)

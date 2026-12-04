@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "agents",
     "ai_models",
     "requirements",
+    "audit",
 ]
 
 MIDDLEWARE = [

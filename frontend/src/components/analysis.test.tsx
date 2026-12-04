@@ -70,6 +70,28 @@ describe("requirements and analysis", () => {
     expect(api.find("GET", "/analyses/11")).toHaveLength(pollsSoFar);
   });
 
+  it("shows the new draft's questions when the run finishes before start returns", async () => {
+    const withQuestion = version({
+      content: { ...version().content, clarification_questions: [{ id: "Q1", question: "Which cards?", why_it_matters: "" }] },
+    });
+    let versions: unknown[] = [];
+    fakeApi({
+      ...base,
+      "GET /projects/7/versions": () => ({ body: versions }),
+      "GET /versions/30": withQuestion,
+      "POST /projects/7/analyses": () => {
+        versions = [{ id: 30 }];
+        return { status: 202, body: run({ status: "succeeded", step: "save", version_id: 30 }) };
+      },
+    });
+    const { user } = renderApp("/projects/7");
+
+    await user.click(await screen.findByRole("button", { name: "Analyse latest text" }));
+
+    expect(await screen.findByText("Which cards?", { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Review the draft →" })).toHaveAttribute("href", "/versions/30");
+  });
+
   it("cancels a running analysis and resumes it", async () => {
     const api = fakeApi({
       ...base,

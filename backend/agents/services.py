@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from agents.models import AgentExecution
+from audit.services import record_for_project_id
 from projects.models import Project
 from requirements.models import ProjectRequirement
 
@@ -61,11 +62,15 @@ def start_analysis(project: Project, user, source_input_id: Optional[int], answe
             created_by=user,
             input={"source_input_id": source.id, "answers": answers},
         )
+        record_for_project_id(
+            "analysis.started", project.id, user=user,
+            run_id=execution.id, requirement_id=source.id, answers=len(answers),
+        )
         _enqueue(execution.id)
     return execution
 
 
-def cancel_analysis(execution: AgentExecution) -> AgentExecution:
+def cancel_analysis(execution: AgentExecution, user=None) -> AgentExecution:
     with transaction.atomic():
         locked = AgentExecution.objects.select_for_update().get(pk=execution.pk)
         mark_if_interrupted(locked)
@@ -75,10 +80,11 @@ def cancel_analysis(execution: AgentExecution) -> AgentExecution:
         locked.status = Status.CANCELLED
         locked.finished_at = now
         locked.save(update_fields=["status", "finished_at", "updated_at"])
+        record_for_project_id("analysis.cancelled", locked.project_id, user=user, run_id=locked.id, step=locked.step)
     return locked
 
 
-def resume_analysis(execution: AgentExecution) -> AgentExecution:
+def resume_analysis(execution: AgentExecution, user=None) -> AgentExecution:
     with transaction.atomic():
         Project.objects.select_for_update().get(pk=execution.project_id)
         locked = AgentExecution.objects.select_for_update().get(pk=execution.pk)
@@ -88,6 +94,10 @@ def resume_analysis(execution: AgentExecution) -> AgentExecution:
         if locked.project.status == Project.Status.ARCHIVED:
             raise AnalysisError("Archived projects cannot be analysed.", 409)
         _check_no_active_run(locked.project, exclude_id=locked.pk)
+        record_for_project_id(
+            "analysis.resumed", locked.project_id, user=user,
+            run_id=locked.id, previous_status=locked.status, step=locked.step,
+        )
         locked.status = Status.PENDING
         locked.error = ""
         locked.finished_at = None
@@ -102,9 +112,12 @@ def mark_if_interrupted(execution: AgentExecution) -> AgentExecution:
         return execution
     cutoff = timezone.now() - stale_after()
     now = timezone.now()
-    updated = AgentExecution.objects.filter(
-        pk=execution.pk, status=Status.RUNNING, updated_at__lt=cutoff
-    ).update(status=Status.INTERRUPTED, error=INTERRUPTED_MESSAGE, finished_at=now, updated_at=now)
+    with transaction.atomic():
+        updated = AgentExecution.objects.filter(
+            pk=execution.pk, status=Status.RUNNING, updated_at__lt=cutoff
+        ).update(status=Status.INTERRUPTED, error=INTERRUPTED_MESSAGE, finished_at=now, updated_at=now)
+        if updated:
+            record_for_project_id("analysis.interrupted", execution.project_id, run_id=execution.pk, step=execution.step)
     if updated:
         execution.refresh_from_db()
     return execution

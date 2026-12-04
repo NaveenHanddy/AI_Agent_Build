@@ -1,6 +1,7 @@
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { api } from "../api/endpoints";
+import { ActivityPanel } from "../components/ActivityPanel";
 import { AnalysisPanel } from "../components/AnalysisPanel";
 import { Badge, ErrorMessage, Loading, STATUS_TONE } from "../components/common";
 import { MembersPanel } from "../components/MembersPanel";
@@ -15,17 +16,20 @@ const TABS = [
   ["members", "Members"],
   ["usage", "Usage"],
   ["settings", "Settings"],
+  ["activity", "Activity"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
 export function ProjectPage() {
   const projectId = Number(useParams().projectId);
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.find(([key]) => key === params.get("tab"))?.[0] ?? "requirements") as Tab;
   const { data: project, error, loading, setData } = useLoad(() => api.getProject(projectId), [projectId]);
 
   if (loading) return <Loading />;
   if (!project) return <ErrorMessage message={error ?? "Project not found."} />;
+  // The activity log is for owners only (the API refuses everyone else too).
+  const tabs = TABS.filter(([key]) => key !== "activity" || project.role === "owner");
+  const tab = (tabs.find(([key]) => key === params.get("tab"))?.[0] ?? "requirements") as Tab;
 
   return (
     <>
@@ -43,7 +47,7 @@ export function ProjectPage() {
       )}
 
       <nav className="tabs" role="tablist">
-        {TABS.map(([key, label]) => (
+        {tabs.map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setParams({ tab: key })}>
             {label}
           </button>
@@ -55,6 +59,7 @@ export function ProjectPage() {
       {tab === "members" && <MembersPanel project={project} />}
       {tab === "usage" && <UsagePanel projectId={project.id} />}
       {tab === "settings" && <ProjectSettings project={project} onSaved={setData} />}
+      {tab === "activity" && <ActivityPanel projectId={project.id} />}
     </>
   );
 }

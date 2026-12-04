@@ -6,6 +6,8 @@ from typing import Optional
 
 from django.conf import settings
 from django.db import transaction
+
+from audit.services import record
 from django.db.models import Max
 from pydantic import ValidationError
 
@@ -48,7 +50,13 @@ def submit_requirement(project: Project, user, raw_text: str) -> ProjectRequirem
     limit = settings.REQUIREMENT_MAX_CHARS
     if len(raw_text) > limit:
         raise RequirementError(f"Requirement text is longer than {limit} characters.")
-    return ProjectRequirement.objects.create(project=project, raw_text=raw_text, created_by=user)
+    with transaction.atomic():
+        requirement = ProjectRequirement.objects.create(project=project, raw_text=raw_text, created_by=user)
+        record(
+            "requirement.submitted", user=user, project=project,
+            requirement_id=requirement.id, characters=len(raw_text),
+        )
+    return requirement
 
 
 # --- Shared helpers -------------------------------------------------------------------
@@ -203,6 +211,10 @@ def edit_version(
                 created_by=user,
                 base_version=locked,
             )
+            record(
+                "version.draft_created", user=user, project=project,
+                version_id=new_draft.id, number=new_draft.number, based_on_number=locked.number,
+            )
             return new_draft, True
 
         items = list(data.items)
@@ -215,6 +227,7 @@ def edit_version(
         _write_items(locked, items, codes)
         locked.content = data.content.model_dump()
         locked.save(update_fields=["content", "updated_at"])
+        record("version.edited", user=user, project=project, version_id=locked.id, number=locked.number)
     return locked, False
 
 
@@ -240,6 +253,7 @@ def approve_version(version: RequirementVersion, user, comment: str = "") -> Req
             version=locked, user=user, decision=Approval.Decision.APPROVED, comment=comment.strip()
         )
         SrsDocument.objects.create(version=locked, markdown=build_srs(locked))
+        record("version.approved", user=user, project=project, version_id=locked.id, number=locked.number)
     return locked
 
 

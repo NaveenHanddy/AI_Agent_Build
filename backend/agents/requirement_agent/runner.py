@@ -7,11 +7,13 @@ afterwards requires the run to still be `running`, so a cancel is never overwrit
 import logging
 
 from celery.exceptions import SoftTimeLimitExceeded
+from django.db import transaction
 from django.utils import timezone
 
 from agents.models import AgentExecution
 from agents.requirement_agent.graph import RunStopped, build_graph
 from agents.requirement_agent.prompts import PROMPT_VERSION
+from audit.services import record_for_project_id
 from ai_models.errors import ModelError
 from ai_models.models import PURPOSE_REQUIREMENT_ANALYSIS
 from ai_models.service import get_active_config
@@ -89,11 +91,19 @@ def run_requirement_analysis(execution: AgentExecution) -> AgentExecution:
 
 def _finish(execution: AgentExecution, failure) -> AgentExecution:
     now = timezone.now()
-    AgentExecution.objects.filter(pk=execution.pk, status=Status.RUNNING).update(
-        status=Status.FAILED if failure else Status.SUCCEEDED,
-        error=failure or "",
-        finished_at=now,
-        updated_at=now,
-    )
-    execution.refresh_from_db()
+    status = Status.FAILED if failure else Status.SUCCEEDED
+    with transaction.atomic():
+        finished = AgentExecution.objects.filter(pk=execution.pk, status=Status.RUNNING).update(
+            status=status,
+            error=failure or "",
+            finished_at=now,
+            updated_at=now,
+        )
+        execution.refresh_from_db()
+        if finished:
+            # The error text is shown on the run itself; the log keeps only where it stopped.
+            details = {"run_id": execution.pk, "step": execution.step}
+            if status == Status.SUCCEEDED:
+                details["version_id"] = (execution.state or {}).get("version_id")
+            record_for_project_id(f"analysis.{status}", execution.project_id, **details)
     return execution

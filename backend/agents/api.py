@@ -146,14 +146,14 @@ def get_analysis(request, execution_id: int):
 @router.post("/analyses/{int:execution_id}/cancel", response={200: AnalysisOut, **ERRORS})
 def cancel(request, execution_id: int):
     execution = get_execution_for_user(request.auth, execution_id, Role.EDITOR)
-    return Status(200, _analysis_out(_run(cancel_analysis, execution)))
+    return Status(200, _analysis_out(_run(cancel_analysis, execution, request.auth)))
 
 
 @router.post("/analyses/{int:execution_id}/resume", response={202: AnalysisOut, **ERRORS})
 def resume(request, execution_id: int):
     """Resume a failed, interrupted or cancelled run from its last saved step."""
     execution = get_execution_for_user(request.auth, execution_id, Role.EDITOR)
-    execution = _run(resume_analysis, execution)
+    execution = _run(resume_analysis, execution, request.auth)
     execution.refresh_from_db()
     return Status(202, _analysis_out(execution))
 

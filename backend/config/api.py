@@ -12,6 +12,7 @@ from ninja.security import django_auth
 
 from accounts.api import router as auth_router
 from agents.api import router as agents_router
+from audit.api import router as audit_router
 from config.middleware import error_code_for
 from config.schemas import ErrorOut
 from projects.api import router as projects_router
@@ -77,3 +78,4 @@ api.add_router("/auth", auth_router)
 api.add_router("/projects", projects_router)
 api.add_router("", requirements_router)
 api.add_router("", agents_router)
+api.add_router("", audit_router)

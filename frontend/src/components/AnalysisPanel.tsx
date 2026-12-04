@@ -39,7 +39,6 @@ export function AnalysisPanel({ project }: { project: Project }) {
       try {
         const usage = await api.getUsage(project.id);
         if (!cancelled && usage.runs.length) setRun(await api.getAnalysis(usage.runs[0].id));
-        if (!cancelled) await loadLatestVersion();
       } catch (err) {
         if (!cancelled) setError(errorMessage(err));
       }
@@ -49,14 +48,19 @@ export function AnalysisPanel({ project }: { project: Project }) {
     };
   }, [project.id, loadLatestVersion]);
 
+  // Load the newest version on open and whenever a run succeeds, including a run that has
+  // already finished by the time start or resume returns (then there is nothing to poll).
+  const succeededVersion = run?.status === "succeeded" ? run.version_id : null;
+  useEffect(() => {
+    loadLatestVersion().catch((err) => setError(errorMessage(err)));
+  }, [loadLatestVersion, succeededVersion]);
+
   const active = run !== null && ACTIVE_RUN.includes(run.status);
   usePolling(
     async () => {
       if (!run) return;
       try {
-        const next = await api.getAnalysis(run.id);
-        setRun(next);
-        if (next.status === "succeeded") await loadLatestVersion();
+        setRun(await api.getAnalysis(run.id));
       } catch (err) {
         setError(errorMessage(err));
       }

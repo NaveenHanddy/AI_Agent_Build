@@ -11,6 +11,7 @@ React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement gra
 - backend/requirements: inputs, versions, SRS, approval
 - backend/agents: agent_executions table; requirement_agent/: graph, prompts, schemas, masking, runner
 - backend/ai_models: provider interface, OpenAI client, fake client, usage logging
+- backend/audit: audit_logs (append-only), `record()`, owner-only read endpoint
 - frontend/: React + TypeScript (Vite); see Frontend below
 - tests/
 
