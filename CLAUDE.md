@@ -36,3 +36,6 @@ Update this list as the project is set up.
 - Tests: `pytest` (DB user needs CREATEDB to create the test database)
 - Worker (needs Redis running): `cd backend && celery -A config worker -l info`
 - Server: `python backend/manage.py runserver` (health check: `GET /api/health`, API docs: `/api/docs`)
+- Frontend setup: `cd frontend && npm install` (Node 22.22.2 or later)
+- Frontend dev server: `cd frontend && npm run dev`, then open http://localhost:5173 (needs the Django server)
+- Frontend tests: `cd frontend && npm test`; build with type check: `npm run build`

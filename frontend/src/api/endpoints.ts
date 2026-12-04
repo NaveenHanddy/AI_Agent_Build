@@ -1,0 +1,76 @@
+import { ensureCsrf, request, send } from "./client";
+import type {
+  Analysis,
+  ItemInput,
+  Member,
+  Project,
+  RequirementInput,
+  Role,
+  Srs,
+  Usage,
+  User,
+  Version,
+  VersionContent,
+  VersionSummary,
+} from "./types";
+
+export const api = {
+  // Accounts. Login and register rotate the CSRF token, so fetch a fresh one afterwards.
+  me: () => request<User>("GET", "/auth/me"),
+  async login(login: string, password: string): Promise<User> {
+    const user = await request<User>("POST", "/auth/login", { login, password });
+    await ensureCsrf(true);
+    return user;
+  },
+  async register(username: string, email: string, password: string): Promise<User> {
+    const user = await request<User>("POST", "/auth/register", { username, email, password });
+    await ensureCsrf(true);
+    return user;
+  },
+  logout: () => request<void>("POST", "/auth/logout"),
+
+  // Projects and members.
+  listProjects: (status?: "active" | "archived") =>
+    request<Project[]>("GET", status ? `/projects?status=${status}` : "/projects"),
+  createProject: (name: string, description: string) => request<Project>("POST", "/projects", { name, description }),
+  getProject: (id: number) => request<Project>("GET", `/projects/${id}`),
+  updateProject: (id: number, changes: Partial<Pick<Project, "name" | "description" | "status">>) =>
+    request<Project>("PATCH", `/projects/${id}`, changes),
+  listMembers: (projectId: number) => request<Member[]>("GET", `/projects/${projectId}/members`),
+  addMember: (projectId: number, username: string, role: Role) =>
+    request<Member>("POST", `/projects/${projectId}/members`, { username, role }),
+  updateMember: (projectId: number, userId: number, role: Role) =>
+    request<Member>("PATCH", `/projects/${projectId}/members/${userId}`, { role }),
+  removeMember: (projectId: number, userId: number) =>
+    request<void>("DELETE", `/projects/${projectId}/members/${userId}`),
+
+  // Requirements and analyses.
+  submitRequirement: (projectId: number, text: string) =>
+    request<RequirementInput>("POST", `/projects/${projectId}/requirements`, { text }),
+  startAnalysis: (projectId: number, answers: { question_id: string; answer: string }[] = []) =>
+    request<Analysis>("POST", `/projects/${projectId}/analyses`, { answers }),
+  getAnalysis: (id: number) => request<Analysis>("GET", `/analyses/${id}`),
+  cancelAnalysis: (id: number) => request<Analysis>("POST", `/analyses/${id}/cancel`),
+  resumeAnalysis: (id: number) => request<Analysis>("POST", `/analyses/${id}/resume`),
+  getUsage: (projectId: number) => request<Usage>("GET", `/projects/${projectId}/usage`),
+
+  // Versions.
+  listVersions: (projectId: number) => request<VersionSummary[]>("GET", `/projects/${projectId}/versions`),
+  getVersion: (id: number) => request<Version>("GET", `/versions/${id}`),
+  /** Returns the saved version and whether the edit created a new draft (it was approved). */
+  async editVersion(
+    id: number,
+    content: VersionContent,
+    items: ItemInput[],
+    updatedAt: string,
+  ): Promise<{ version: Version; createdNewDraft: boolean }> {
+    const { status, data } = await send<Version>("PATCH", `/versions/${id}`, {
+      content,
+      items,
+      updated_at: updatedAt,
+    });
+    return { version: data, createdNewDraft: status === 201 };
+  },
+  approveVersion: (id: number, comment: string) => request<Version>("POST", `/versions/${id}/approve`, { comment }),
+  getSrs: (id: number) => request<Srs>("GET", `/versions/${id}/srs`),
+};

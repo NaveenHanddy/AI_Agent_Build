@@ -11,7 +11,7 @@ React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement gra
 - backend/requirements: inputs, versions, SRS, approval
 - backend/agents: agent_executions table; requirement_agent/: graph, prompts, schemas, masking, runner
 - backend/ai_models: provider interface, OpenAI client, fake client, usage logging
-- frontend/: React + TypeScript
+- frontend/: React + TypeScript (Vite); see Frontend below
 - tests/
 
 ## Decisions
@@ -51,3 +51,12 @@ React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement gra
 - Retries: up to 3 retries (4 attempts) with backoff for temporary errors; then mark the run failed with a readable message. Details under Model interface.
 - Ollama is not built in Stage 1; the interface must allow adding it.
 - A run saves its state after each step so it can resume. A crashed worker's run is marked interrupted and can be restarted by the user.
+
+## Frontend (frontend/)
+- Vite + React 19 + TypeScript + React Router. No CSS or data-fetching framework.
+- `src/api/client.ts`: same-origin fetch with the session cookie; fetches the CSRF token before the first write and again after login or register (Django rotates it); sends `X-CSRFToken` on every write; turns `{"error": ...}` into `ApiError`; a 401 outside `/auth/` returns to the login page. `src/api/endpoints.ts` has one typed function per endpoint in docs/API.md.
+- Pages: `/login` (log in, register), `/projects` (list, create), `/projects/:id` (tabs: Requirements = text, analysis status with 2 s polling, cancel, resume, clarification answers; Versions; Members; Usage; Settings), `/versions/:id` (review, edit, approve, SRS).
+- Buttons follow the user's role, but the API enforces every rule.
+- Model output is shown as React text (escaped). The SRS is rendered with react-markdown with raw HTML skipped and unsafe URLs removed. `dangerouslySetInnerHTML` is not used.
+- Development: Vite (port 5173) proxies `/api` to Django (port 8000), so cookies and CSRF work as same-origin. Serving the built `dist/` in production is described in the setup guide (task 12).
+- Tests: Vitest + Testing Library with a fake fetch (`src/test/fakeApi.ts`); no backend needed.
