@@ -9,7 +9,7 @@ React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement gra
 - backend/accounts: users, login
 - backend/projects: projects, members
 - backend/requirements: inputs, versions, SRS, approval
-- backend/agents: agent_executions table; requirement_agent/: graph, prompts, schemas
+- backend/agents: agent_executions table; requirement_agent/: graph, prompts, schemas, masking, runner
 - backend/ai_models: provider interface, OpenAI client, fake client, usage logging
 - frontend/: React + TypeScript
 - tests/

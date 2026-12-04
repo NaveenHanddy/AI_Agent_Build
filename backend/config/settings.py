@@ -99,6 +99,16 @@ AI_MODEL_MAX_RETRIES = env.int("AI_MODEL_MAX_RETRIES", default=3)
 if AI_MODEL_MAX_RETRIES < 0:
     raise ImproperlyConfigured("AI_MODEL_MAX_RETRIES must not be negative.")
 
+# Most tokens one agent run may use before it is stopped (docs/SECURITY.md, AR-06).
+AGENT_MAX_TOKENS_PER_RUN = env.int("AGENT_MAX_TOKENS_PER_RUN", default=100000)
+if AGENT_MAX_TOKENS_PER_RUN <= 0:
+    raise ImproperlyConfigured("AGENT_MAX_TOKENS_PER_RUN must be positive.")
+
+# LangSmith (installed with LangGraph) uploads run data, including requirement text, when
+# tracing is enabled. It is forced off whatever the environment says.
+for _name in ("LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2"):
+    os.environ[_name] = "false"
+
 # Largest requirement text accepted, in characters (docs/SECURITY.md: limit input size).
 REQUIREMENT_MAX_CHARS = env.int("REQUIREMENT_MAX_CHARS", default=50000)
 if REQUIREMENT_MAX_CHARS <= 0:

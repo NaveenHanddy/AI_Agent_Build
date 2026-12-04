@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 from common.models import TimeStampedModel
@@ -16,6 +17,14 @@ class AgentExecution(TimeStampedModel):
 
     project = models.ForeignKey(
         "projects.Project", on_delete=models.CASCADE, related_name="agent_executions"
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Who started the run. The draft version it saves is credited to them.",
     )
     input = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)

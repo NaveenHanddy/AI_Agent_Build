@@ -1,0 +1,154 @@
+"""LangGraph graph for the Requirement Analysis Agent (docs/REQUIREMENT_AGENT.md).
+
+check_input -> analyze -> validate -> save
+                  ^           |
+                  +-- once ---+  (invalid output: retry once with the errors)
+
+Every node returns a partial state update. A node that sets `failure` ends the run.
+"""
+from typing import Callable, Optional, TypedDict
+
+from django.conf import settings
+from django.db.models import Sum
+from langgraph.graph import END, START, StateGraph
+from pydantic import ValidationError
+
+from agents.requirement_agent.masking import mask
+from agents.requirement_agent.prompts import build_messages
+from agents.requirement_agent.schemas import AnalysisOutput
+from ai_models import service
+from ai_models.errors import ModelError, ModelOutputError
+from ai_models.models import PURPOSE_REQUIREMENT_ANALYSIS, AIModelUsage
+from requirements.schemas import VersionData
+from requirements.services import RequirementError, create_version
+
+MAX_ATTEMPTS = 2  # The first answer plus one retry with the errors.
+
+
+class AnalysisState(TypedDict, total=False):
+    text: str  # Masked requirement text. The original is never put in the state.
+    answers: list[dict]  # Masked answers to earlier clarification questions.
+    mask_counts: dict[str, int]
+    attempts: int
+    output: Optional[dict]  # Last model output that passed the schema.
+    errors: list[str]  # Problems with the last answer.
+    version_id: Optional[int]
+    failure: Optional[str]  # Readable reason the run failed.
+
+
+def _validation_errors(exc: ValidationError) -> list[str]:
+    return [f"{'.'.join(str(p) for p in e['loc']) or '(root)'}: {e['msg']}" for e in exc.errors()]
+
+
+def build_graph(execution, source_input, on_step: Callable[[str, AnalysisState], None]):
+    """Build the graph for one run. `on_step(name, state)` is called after every node."""
+
+    def node(name):
+        def wrap(fn):
+            def run(state: AnalysisState) -> AnalysisState:
+                update = fn(state)
+                on_step(name, {**state, **update})
+                return update
+
+            return run
+
+        return wrap
+
+    @node("check_input")
+    def check_input(state):
+        raw = source_input.raw_text
+        if not raw.strip():
+            return {"failure": "The requirement text is empty."}
+        if len(raw) > settings.REQUIREMENT_MAX_CHARS:
+            return {"failure": f"The requirement text is longer than {settings.REQUIREMENT_MAX_CHARS} characters."}
+        masked = mask(raw)
+        counts = dict(masked.counts)
+        answers = []
+        for answer in execution.input.get("answers", []):
+            question = mask(str(answer.get("question_id", "")))
+            reply = mask(str(answer.get("answer", "")))
+            for result in (question, reply):
+                for category, n in result.counts.items():
+                    counts[category] = counts.get(category, 0) + n
+            answers.append({"question_id": question.text, "answer": reply.text})
+        return {"text": masked.text, "answers": answers, "mask_counts": counts, "attempts": 0, "errors": []}
+
+    @node("analyze")
+    def analyze(state):
+        used = AIModelUsage.objects.filter(execution=execution).aggregate(
+            total=Sum("input_tokens") + Sum("output_tokens")
+        )["total"] or 0
+        if used >= settings.AGENT_MAX_TOKENS_PER_RUN:
+            return {"failure": f"The run reached its token limit ({settings.AGENT_MAX_TOKENS_PER_RUN} tokens)."}
+
+        messages = build_messages(state["text"], state["answers"], state["errors"] or None)
+        attempts = state["attempts"] + 1
+        try:
+            result = service.generate(
+                purpose=PURPOSE_REQUIREMENT_ANALYSIS,
+                messages=messages,
+                schema=AnalysisOutput,
+                execution=execution,
+            )
+        except ModelOutputError as exc:
+            return {"attempts": attempts, "output": None, "errors": exc.errors}
+        except ModelError as exc:
+            return {"attempts": attempts, "failure": exc.message}
+        return {"attempts": attempts, "output": result.output.model_dump(), "errors": []}
+
+    @node("validate")
+    def validate(state):
+        if state.get("output") is None:
+            return {}  # The model call already reported the errors.
+        output = AnalysisOutput.model_validate(state["output"])
+        try:
+            VersionData.model_validate(output.to_version_data())
+        except ValidationError as exc:
+            return {"output": None, "errors": _validation_errors(exc)}
+        return {"errors": []}
+
+    @node("save")
+    def save(state):
+        output = AnalysisOutput.model_validate(state["output"])
+        try:
+            version = create_version(
+                project=execution.project,
+                source_input=source_input,
+                data=output.to_version_data(),
+                created_by=execution.created_by or source_input.created_by,
+            )
+        except RequirementError as exc:
+            return {"failure": f"{exc.message} {' '.join(exc.errors[:5])}"}
+        return {"version_id": version.id}
+
+    def after_check(state):
+        return END if state.get("failure") else "analyze"
+
+    def after_analyze(state):
+        return END if state.get("failure") else "validate"
+
+    def after_validate(state):
+        if not state.get("errors"):
+            return "save"
+        if state["attempts"] < MAX_ATTEMPTS:
+            return "analyze"
+        return "give_up"
+
+    @node("give_up")
+    def give_up(state):
+        shown = "; ".join(state["errors"][:5])
+        return {"failure": f"The model returned invalid output {MAX_ATTEMPTS} times. Last problems: {shown}"}
+
+    graph = StateGraph(AnalysisState)
+    graph.add_node("check_input", check_input)
+    graph.add_node("analyze", analyze)
+    graph.add_node("validate", validate)
+    graph.add_node("save", save)
+    graph.add_node("give_up", give_up)
+    graph.add_edge(START, "check_input")
+    graph.add_conditional_edges("check_input", after_check, ["analyze", END])
+    graph.add_conditional_edges("analyze", after_analyze, ["validate", END])
+    graph.add_conditional_edges("validate", after_validate, ["save", "analyze", "give_up"])
+    graph.add_edge("save", END)
+    graph.add_edge("give_up", END)
+    return graph.compile()

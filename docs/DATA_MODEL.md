@@ -10,7 +10,7 @@ All tables have id, created_at, updated_at.
 | requirement_versions | project, number (1, 2, ... per project), source_input, status (draft, approved), content (JSON: overview, modules, dependencies, assumptions, clarification_questions; the requirements themselves are requirement_items), created_by |
 | requirement_items | version, position, code (FR-001), type, module, title, description, priority, source, status (active, removed), acceptance_criteria |
 | srs_documents | version, markdown |
-| agent_executions | project, input, status, step, state, error, prompt_version, model, started_at, finished_at |
+| agent_executions | project, created_by (who started it), input, status (pending, running, succeeded, failed, cancelled, interrupted), step, state, error, prompt_version, model (provider/model), started_at, finished_at |
 | ai_model_config | provider, model, purpose, active (at most one active row per purpose) |
 | ai_model_usage | execution, provider, model, purpose, input_tokens, output_tokens, duration_ms, status (success, error), error_code; one row per model call, failures included |
 | approvals | version, user, decision, comment |

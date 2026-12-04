@@ -291,7 +291,10 @@ def test_seed_without_model_fails_clearly(db):
 
 # --- Import boundary (CLAUDE.md: only ai_models/ may import a provider SDK) ----------------
 
-PROVIDER_SDKS = {"openai", "anthropic", "ollama", "mistralai", "cohere", "google", "langchain_openai"}
+PROVIDER_SDKS = {
+    "openai", "anthropic", "ollama", "mistralai", "cohere", "google",
+    "langchain_openai", "langchain_anthropic", "langchain_community", "langchain_ollama",
+}
 
 
 def _imported_roots(path: Path) -> set[str]:
