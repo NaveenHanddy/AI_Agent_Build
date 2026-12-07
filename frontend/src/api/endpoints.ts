@@ -1,8 +1,12 @@
 import { ensureCsrf, request, send } from "./client";
 import type {
   Analysis,
+  ApprovalEntry,
   AuditPage,
   ContextEntry,
+  Design,
+  DesignKind,
+  DesignSummary,
   ItemInput,
   Member,
   Project,
@@ -15,6 +19,7 @@ import type {
   Version,
   VersionContent,
   VersionSummary,
+  Workflow,
 } from "./types";
 
 export const api = {
@@ -75,6 +80,26 @@ export const api = {
   updateContext: (id: number, changes: Partial<Pick<ContextEntry, "title" | "content" | "active">>) =>
     request<ContextEntry>("PATCH", `/context/${id}`, changes),
   deactivateContext: (id: number) => request<ContextEntry>("DELETE", `/context/${id}`),
+
+  // Design workflows, designs and approvals (tasks 19–22).
+  startWorkflow: (projectId: number, template: "design" | "design_update", requirementVersionId: number) =>
+    request<Workflow>("POST", `/projects/${projectId}/workflows`, { template, requirement_version_id: requirementVersionId }),
+  listWorkflows: (projectId: number) => request<Workflow[]>("GET", `/projects/${projectId}/workflows`),
+  getWorkflow: (id: number) => request<Workflow>("GET", `/workflows/${id}`),
+  cancelWorkflow: (id: number) => request<Workflow>("POST", `/workflows/${id}/cancel`),
+  resumeWorkflow: (id: number) => request<Workflow>("POST", `/workflows/${id}/resume`),
+  listApprovals: (projectId: number) => request<ApprovalEntry[]>("GET", `/projects/${projectId}/approvals`),
+  listDesigns: (projectId: number, kind?: DesignKind) =>
+    request<DesignSummary[]>("GET", `/projects/${projectId}/designs${kind ? `?kind=${kind}` : ""}`),
+  getDesign: (id: number) => request<Design>("GET", `/designs/${id}`),
+  /** Returns the saved design and whether the edit created a new draft (it was approved). */
+  async editDesign(id: number, content: Record<string, unknown>, updatedAt: string): Promise<{ design: Design; createdNewDraft: boolean }> {
+    const { status, data } = await send<Design>("PATCH", `/designs/${id}`, { content, updated_at: updatedAt });
+    return { design: data, createdNewDraft: status === 201 };
+  },
+  approveDesign: (id: number, comment: string) => request<Design>("POST", `/designs/${id}/approve`, { comment }),
+  rejectDesign: (id: number, comment: string) => request<Design>("POST", `/designs/${id}/reject`, { comment }),
+  designSqlUrl: (id: number) => `/api/designs/${id}/sql`,
 
   // Versions.
   listVersions: (projectId: number) => request<VersionSummary[]>("GET", `/projects/${projectId}/versions`),

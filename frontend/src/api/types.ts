@@ -203,3 +203,97 @@ export interface AuditPage {
   entries: AuditEntry[];
   next_before: number | null;
 }
+
+// --- Stage 2: workflows, designs and approvals (tasks 19–22) ---------------------------------
+
+export type WorkflowStatus = "pending" | "running" | "waiting_approval" | "succeeded" | "failed" | "cancelled";
+export type TaskStatus = "blocked" | "ready" | "running" | "waiting_approval" | "succeeded" | "failed" | "cancelled";
+export const ACTIVE_WORKFLOW: WorkflowStatus[] = ["pending", "running", "waiting_approval"];
+
+export interface ExecutionSummary {
+  id: number;
+  status: RunStatus;
+  step: string;
+  error: string;
+  model: string;
+  prompt_version: string;
+  input_hash: string;
+  started_at: string | null;
+  finished_at: string | null;
+  model_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+}
+
+export interface WorkflowTask {
+  key: string;
+  kind: "agent" | "approval_gate";
+  agent: string;
+  depends_on: string[];
+  status: TaskStatus;
+  attempts: number;
+  max_attempts: number;
+  error: string;
+  output: { design_version_id?: number; rejected?: boolean; reused_from?: number };
+  execution: ExecutionSummary | null;
+}
+
+export interface Workflow {
+  id: number;
+  project_id: number;
+  template: "design" | "design_update";
+  status: WorkflowStatus;
+  input: { requirement_version_id?: number; update?: boolean };
+  error: string;
+  created_by: UserRef | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  tasks: WorkflowTask[];
+}
+
+export type DesignKind = "architecture" | "database";
+
+export interface StaleSection {
+  section: string;
+  reason: string;
+  requirement_codes: string[];
+  scope?: "additions" | "all";
+}
+
+export interface DesignSummary {
+  id: number;
+  project_id: number;
+  kind: DesignKind;
+  number: number;
+  status: "draft" | "approved";
+  requirement_version_id: number;
+  requirement_version_number: number;
+  architecture_version_id: number | null;
+  based_on_id: number | null;
+  execution_id: number | null;
+  stale_sections: StaleSection[];
+  created_by: UserRef;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Design extends DesignSummary {
+  content: Record<string, any>;
+  latest_decision: { user: UserRef; decision: "approved" | "rejected"; comment: string; created_at: string } | null;
+  can_approve: boolean;
+  approve_blocked_reason: string | null;
+  prompt_version: string;
+  model: string;
+}
+
+export interface ApprovalEntry {
+  id: number;
+  kind: "requirement" | DesignKind;
+  decision: "approved" | "rejected";
+  comment: string;
+  user: UserRef;
+  created_at: string;
+  subject_id: number;
+  subject_number: number;
+}
