@@ -53,16 +53,25 @@ def requirement_codes(requirement_version) -> tuple[set[str], set[str]]:
 
 def validate_content(kind: str, content: dict, requirement_version, architecture_version=None) -> tuple[dict, list[str]]:
     """Schema, then code checks. Returns (normalised content, problems)."""
+    active, to_cover = requirement_codes(requirement_version)
+    architecture = architecture_version.content if architecture_version is not None else None
+    return check_content(kind, content, active, to_cover, architecture)
+
+
+def check_content(
+    kind: str, content: dict, active: set[str], to_cover: set[str], architecture: Optional[dict] = None
+) -> tuple[dict, list[str]]:
+    """validate_content without saved rows: the requirement codes (active ones, and those that
+    must be covered) and the architecture's content are given. The evaluation runner uses it."""
     try:
         data = schema_for(kind).model_validate(content).model_dump()
     except ValidationError as exc:
         return content, [f"{'.'.join(str(p) for p in e['loc']) or '(root)'}: {e['msg']}" for e in exc.errors()]
-    active, to_cover = requirement_codes(requirement_version)
     if kind == Kind.ARCHITECTURE:
         return data, checks.architecture_checks(data, active, to_cover)
     from designs.database_checks import database_checks
 
-    return data, database_checks(data, active, to_cover, architecture_version)
+    return data, database_checks(data, active, to_cover, architecture)
 
 
 def _all_contents(project_id: int, kind: str) -> list[dict]:

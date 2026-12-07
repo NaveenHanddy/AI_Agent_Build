@@ -3,6 +3,7 @@
 Each finished stage is a release, tagged in git as `vN.0.0`. Fixes to a released stage are `vN.0.1`, `vN.0.2` and so on. See "Versions" in CLAUDE.md.
 
 ## Unreleased
+- Design-agent evaluation cases (AR-01, task 25): `run_agent_evals --agent architecture_design` and `--agent database_design` score the design prompts and model on 5 made-up cases each (database cases carry a fixed, valid architecture). Output counts as valid only after the agents' own schema and code checks, with one retry. New check types: components, integrations, stack choices, tables, entities, foreign keys, unique columns, named columns and requirement tracing. Check types are now registered per agent in each agent's `eval_set.py`; requirement-agent scoring is unchanged. Each run saves the model actually used (the design agents fall back to the requirement analysis model, like real runs). `database_checks` takes the architecture's content instead of a row (no behaviour change). Change-request runs (`design-update-v1`) are not evaluated yet.
 
 ## v2.0.0 (2026-12-07): Stage 2, Design
 Approved requirements in, reviewed and approved architecture and database designs out, run by an orchestrator with approval gates. The acceptance check against the Stage 2 parts of the SRS is in docs/ACCEPTANCE.md, and installation is in docs/SETUP.md.

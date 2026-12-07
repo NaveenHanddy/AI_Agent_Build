@@ -190,7 +190,7 @@ Restarting the worker waits for a running analysis to finish, up to its time lim
 - **Backups:** `pg_dump -Fc ai_platform > ai_platform-$(date +%F).dump`. Restore with `pg_restore -d ai_platform`. The database holds everything except uploaded files, including runs, usage and the audit log, so back it up daily and keep `.env` somewhere safe. Back up `DJANGO_MEDIA_ROOT` with it (for example `tar czf media-$(date +%F).tgz -C /srv/ai-platform media`); the requirement text extracted from each file is in the database either way.
 - **Rotating a model key:** change the provider's key (such as `GEMINI_API_KEY`) in `.env`, then restart both services.
 - **Stuck runs:** if a worker dies, its run is marked *interrupted* about 11 minutes after its last update, and an editor can **Resume** it. A run that stays *pending* means no worker is running or Redis is down. A design workflow whose step was interrupted fails, and **Resume** on the Design tab continues it from that step.
-- **Prompt or model changes:** rerun the evaluation set (`python backend/manage.py run_agent_evals`, spends tokens). It covers the requirement agent; the design agents have no evaluation cases yet (docs/ACCEPTANCE.md).
+- **Prompt or model changes:** rerun the evaluation set of the agent you changed (`python backend/manage.py run_agent_evals --agent requirement_analysis`, `architecture_design` or `database_design`; spends tokens). See docs/TESTING.md.
 - **Usage:** each project's **Usage** tab shows tokens per run. Costs aren't calculated in Stage 1.
 
 ## 9. Troubleshooting

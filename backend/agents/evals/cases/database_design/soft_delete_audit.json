@@ -1,0 +1,226 @@
+{
+  "id": "soft_delete_audit",
+  "description": "Soft delete and audit fields on the main tables (junction tables are not checked).",
+  "project": {
+    "name": "Quiet Notes",
+    "description": "A made-up note-taking app."
+  },
+  "requirements": {
+    "overview": "",
+    "items": [
+      {
+        "code": "FR-001",
+        "type": "functional",
+        "module": "",
+        "title": "Notebooks",
+        "description": "Users keep notebooks with a title.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-002",
+        "type": "functional",
+        "module": "",
+        "title": "Notes",
+        "description": "Notes belong to a notebook and have a title and text.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-003",
+        "type": "functional",
+        "module": "",
+        "title": "Tags",
+        "description": "Notes can have many tags, and a tag can be on many notes.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "BR-001",
+        "type": "business_rule",
+        "title": "Soft delete",
+        "description": "Notebooks and notes are never physically deleted: deleting one records when it was deleted, and it is hidden from then on."
+      },
+      {
+        "code": "BR-002",
+        "type": "business_rule",
+        "title": "Audit fields",
+        "description": "Notebooks and notes record when they were created and last updated, and by which user."
+      }
+    ]
+  },
+  "context": [],
+  "checks": [
+    {
+      "type": "has_column",
+      "name": "soft delete column",
+      "tables": [
+        "notes",
+        "note",
+        "notebooks",
+        "notebook"
+      ],
+      "column": [
+        "deleted_at",
+        "deleted_on",
+        "is_deleted"
+      ]
+    },
+    {
+      "type": "has_column",
+      "name": "created time",
+      "tables": [
+        "notes",
+        "note",
+        "notebooks",
+        "notebook"
+      ],
+      "column": [
+        "created_at",
+        "created_on"
+      ]
+    },
+    {
+      "type": "has_column",
+      "name": "updated time",
+      "tables": [
+        "notes",
+        "note",
+        "notebooks",
+        "notebook"
+      ],
+      "column": [
+        "updated_at",
+        "updated_on",
+        "modified_at"
+      ]
+    },
+    {
+      "type": "has_column",
+      "name": "who changed it",
+      "tables": [
+        "notes",
+        "note",
+        "notebooks",
+        "notebook"
+      ],
+      "column": [
+        "created_by",
+        "updated_by",
+        "modified_by",
+        "changed_by"
+      ]
+    },
+    {
+      "type": "foreign_key",
+      "name": "note tags -> notes",
+      "from_table": [
+        "tag"
+      ],
+      "to_table": [
+        "note"
+      ]
+    }
+  ],
+  "architecture": {
+    "overview": "A note-taking web app with an API and one PostgreSQL database.",
+    "technology_stack": [
+      {
+        "layer": "frontend",
+        "choice": "React",
+        "reason": "A single-page web app.",
+        "alternatives": [
+          "Vue"
+        ],
+        "source": "inferred"
+      },
+      {
+        "layer": "backend",
+        "choice": "Django",
+        "reason": "Admin and ORM included.",
+        "alternatives": [
+          "FastAPI"
+        ],
+        "source": "inferred"
+      },
+      {
+        "layer": "database",
+        "choice": "PostgreSQL",
+        "reason": "Relational data with constraints.",
+        "alternatives": [
+          "MySQL"
+        ],
+        "source": "inferred"
+      }
+    ],
+    "components": [
+      {
+        "name": "Web app",
+        "type": "frontend",
+        "responsibility": "Screens for users and staff.",
+        "requirement_codes": [
+          "FR-001",
+          "FR-002",
+          "FR-003"
+        ]
+      },
+      {
+        "name": "API",
+        "type": "backend",
+        "responsibility": "Business rules and data access.",
+        "requirement_codes": [
+          "FR-001",
+          "FR-002",
+          "FR-003"
+        ]
+      },
+      {
+        "name": "Database",
+        "type": "database",
+        "responsibility": "Stores all records.",
+        "requirement_codes": [
+          "FR-001",
+          "FR-002",
+          "FR-003"
+        ]
+      }
+    ],
+    "infrastructure": [
+      {
+        "item": "Single application server",
+        "requirement": "Runs the API and serves the web app.",
+        "requirement_codes": []
+      }
+    ],
+    "high_level": "The web app calls the API, which stores data in PostgreSQL.",
+    "low_level": [
+      {
+        "component": "API",
+        "details": "REST endpoints, one module per area."
+      }
+    ],
+    "diagrams": [
+      {
+        "kind": "component",
+        "title": "Components",
+        "mermaid": "flowchart LR\n  web[Web app] --> api[API]\n  api --> db[Database]"
+      },
+      {
+        "kind": "data_flow",
+        "title": "Requests",
+        "mermaid": "flowchart TD\n  user((User)) --> web[Web app]\n  web -->|JSON| api[API]"
+      }
+    ],
+    "decisions": [
+      {
+        "title": "One relational database",
+        "decision": "Use one PostgreSQL database.",
+        "reason": "Small system.",
+        "alternatives": []
+      }
+    ]
+  }
+}

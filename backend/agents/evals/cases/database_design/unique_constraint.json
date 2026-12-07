@@ -1,0 +1,184 @@
+{
+  "id": "unique_constraint",
+  "description": "Requirements that need unique constraints get them.",
+  "project": {
+    "name": "Rowing Club",
+    "description": "Membership records for a made-up rowing club."
+  },
+  "requirements": {
+    "overview": "",
+    "items": [
+      {
+        "code": "FR-001",
+        "type": "functional",
+        "module": "",
+        "title": "Members",
+        "description": "The club registers members with a name, an email address and a membership number.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-002",
+        "type": "functional",
+        "module": "",
+        "title": "Unique identifiers",
+        "description": "No two members may share a membership number or an email address.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-003",
+        "type": "functional",
+        "module": "",
+        "title": "Renewals",
+        "description": "Each year a member renews; the renewal date and amount are kept.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      }
+    ]
+  },
+  "context": [],
+  "checks": [
+    {
+      "type": "has_table",
+      "name": "members table",
+      "keywords": [
+        "member"
+      ]
+    },
+    {
+      "type": "unique",
+      "name": "unique membership number",
+      "table": [
+        "member"
+      ],
+      "column": [
+        "membership_number",
+        "member_number",
+        "membership_no",
+        "membership_num"
+      ]
+    },
+    {
+      "type": "unique",
+      "name": "unique email",
+      "table": [
+        "member"
+      ],
+      "column": [
+        "email"
+      ]
+    },
+    {
+      "type": "foreign_key",
+      "name": "renewals -> members",
+      "from_table": [
+        "renewal"
+      ],
+      "to_table": [
+        "member"
+      ]
+    }
+  ],
+  "architecture": {
+    "overview": "A small web app with an API and one PostgreSQL database.",
+    "technology_stack": [
+      {
+        "layer": "frontend",
+        "choice": "React",
+        "reason": "A single-page web app.",
+        "alternatives": [
+          "Vue"
+        ],
+        "source": "inferred"
+      },
+      {
+        "layer": "backend",
+        "choice": "Django",
+        "reason": "Admin and ORM included.",
+        "alternatives": [
+          "FastAPI"
+        ],
+        "source": "inferred"
+      },
+      {
+        "layer": "database",
+        "choice": "PostgreSQL",
+        "reason": "Relational data with constraints.",
+        "alternatives": [
+          "MySQL"
+        ],
+        "source": "inferred"
+      }
+    ],
+    "components": [
+      {
+        "name": "Web app",
+        "type": "frontend",
+        "responsibility": "Screens for users and staff.",
+        "requirement_codes": [
+          "FR-001",
+          "FR-002",
+          "FR-003"
+        ]
+      },
+      {
+        "name": "API",
+        "type": "backend",
+        "responsibility": "Business rules and data access.",
+        "requirement_codes": [
+          "FR-001",
+          "FR-002",
+          "FR-003"
+        ]
+      },
+      {
+        "name": "Database",
+        "type": "database",
+        "responsibility": "Stores all records.",
+        "requirement_codes": [
+          "FR-001",
+          "FR-002",
+          "FR-003"
+        ]
+      }
+    ],
+    "infrastructure": [
+      {
+        "item": "Single application server",
+        "requirement": "Runs the API and serves the web app.",
+        "requirement_codes": []
+      }
+    ],
+    "high_level": "The web app calls the API, which stores data in PostgreSQL.",
+    "low_level": [
+      {
+        "component": "API",
+        "details": "REST endpoints, one module per area."
+      }
+    ],
+    "diagrams": [
+      {
+        "kind": "component",
+        "title": "Components",
+        "mermaid": "flowchart LR\n  web[Web app] --> api[API]\n  api --> db[Database]"
+      },
+      {
+        "kind": "data_flow",
+        "title": "Requests",
+        "mermaid": "flowchart TD\n  user((User)) --> web[Web app]\n  web -->|JSON| api[API]"
+      }
+    ],
+    "decisions": [
+      {
+        "title": "One relational database",
+        "decision": "Use one PostgreSQL database.",
+        "reason": "Small system.",
+        "alternatives": []
+      }
+    ]
+  }
+}

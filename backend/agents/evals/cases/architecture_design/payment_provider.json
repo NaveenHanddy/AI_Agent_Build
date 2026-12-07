@@ -1,0 +1,94 @@
+{
+  "id": "payment_provider",
+  "description": "An external payment provider becomes an integration that traces to the payment requirement.",
+  "project": {
+    "name": "Yoga Corner",
+    "description": "Class bookings for a yoga studio."
+  },
+  "requirements": {
+    "overview": "",
+    "items": [
+      {
+        "code": "FR-001",
+        "type": "functional",
+        "module": "",
+        "title": "Class timetable",
+        "description": "Visitors see the weekly class timetable with free places.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-002",
+        "type": "functional",
+        "module": "",
+        "title": "Book a class",
+        "description": "Members book a place in a class.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-003",
+        "type": "functional",
+        "module": "",
+        "title": "Pay by card",
+        "description": "Members pay for a class pass by card through Example Pay, an external payment provider with a hosted payment page; the studio never sees card numbers. Example Pay confirms each payment by a webhook.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-004",
+        "type": "functional",
+        "module": "",
+        "title": "Pass balance",
+        "description": "Members see how many classes are left on their pass.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      }
+    ]
+  },
+  "context": [],
+  "checks": [
+    {
+      "type": "has_integration",
+      "name": "payment provider integration",
+      "keywords": [
+        "example pay",
+        "payment"
+      ]
+    },
+    {
+      "type": "traced",
+      "name": "card payment traced to an integration",
+      "code": "FR-003",
+      "sections": [
+        "integrations"
+      ],
+      "allow_uncovered": false
+    },
+    {
+      "type": "has_component",
+      "name": "backend",
+      "keywords": [
+        "api",
+        "backend",
+        "back end",
+        "server",
+        "application"
+      ],
+      "kind": "backend"
+    },
+    {
+      "type": "no_component",
+      "name": "no card storage of its own",
+      "keywords": [
+        "card vault",
+        "card storage",
+        "store card"
+      ]
+    }
+  ]
+}

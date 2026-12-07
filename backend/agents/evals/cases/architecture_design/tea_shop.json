@@ -1,0 +1,130 @@
+{
+  "id": "tea_shop",
+  "description": "A basic shop gets a frontend, a backend and a database, all traced; nothing exotic is invented.",
+  "project": {
+    "name": "Leaf and Cup",
+    "description": "A small online tea shop."
+  },
+  "requirements": {
+    "overview": "",
+    "items": [
+      {
+        "code": "FR-001",
+        "type": "functional",
+        "module": "",
+        "title": "Browse teas",
+        "description": "Customers browse teas by type (green, black, herbal) and see price and stock.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-002",
+        "type": "functional",
+        "module": "",
+        "title": "Shopping cart",
+        "description": "Customers add teas to a cart and change quantities.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-003",
+        "type": "functional",
+        "module": "",
+        "title": "Checkout",
+        "description": "Customers check out with a delivery address. Delivery areas are not decided yet.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-004",
+        "type": "functional",
+        "module": "",
+        "title": "Order emails",
+        "description": "Customers get an email when their order ships.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "NFR-001",
+        "type": "non_functional",
+        "title": "Page speed",
+        "description": "Catalogue pages load quickly.",
+        "metric": "p95 page load time",
+        "target": "2",
+        "unit": "seconds"
+      }
+    ]
+  },
+  "context": [],
+  "checks": [
+    {
+      "type": "has_component",
+      "name": "web frontend",
+      "keywords": [
+        "web app",
+        "frontend",
+        "front end",
+        "single-page",
+        "spa",
+        "browser"
+      ],
+      "kind": "frontend"
+    },
+    {
+      "type": "has_component",
+      "name": "backend",
+      "keywords": [
+        "api",
+        "backend",
+        "back end",
+        "server",
+        "application"
+      ],
+      "kind": "backend"
+    },
+    {
+      "type": "has_component",
+      "name": "database",
+      "keywords": [
+        "database",
+        "postgres",
+        "db",
+        "store"
+      ],
+      "kind": "database"
+    },
+    {
+      "type": "traced",
+      "code": "FR-002"
+    },
+    {
+      "type": "traced",
+      "code": "NFR-001"
+    },
+    {
+      "type": "no_component",
+      "name": "no invented extras",
+      "keywords": [
+        "blockchain",
+        "machine learning",
+        "recommendation",
+        "loyalty"
+      ]
+    },
+    {
+      "type": "asks_question",
+      "name": "asks about delivery areas",
+      "keywords": [
+        "delivery",
+        "deliver",
+        "shipping",
+        "area",
+        "region"
+      ]
+    }
+  ]
+}

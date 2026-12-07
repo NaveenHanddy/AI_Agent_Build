@@ -1,0 +1,222 @@
+{
+  "id": "orders_products",
+  "description": "Orders, products and customers: foreign keys and a junction table for order lines.",
+  "project": {
+    "name": "Corner Store",
+    "description": "A made-up online store."
+  },
+  "requirements": {
+    "overview": "",
+    "items": [
+      {
+        "code": "FR-001",
+        "type": "functional",
+        "module": "",
+        "title": "Product catalogue",
+        "description": "Products have a name, a unique SKU and a price.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-002",
+        "type": "functional",
+        "module": "",
+        "title": "Customers",
+        "description": "Customers register with a name and an email address.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-003",
+        "type": "functional",
+        "module": "",
+        "title": "Place an order",
+        "description": "A customer places an order containing several products, each with a quantity and the price paid. Prices may be in more than one currency; which ones is not decided yet.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-004",
+        "type": "functional",
+        "module": "",
+        "title": "Order history",
+        "description": "Customers see their past orders.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      }
+    ]
+  },
+  "context": [],
+  "checks": [
+    {
+      "type": "has_table",
+      "name": "products table",
+      "keywords": [
+        "product"
+      ]
+    },
+    {
+      "type": "has_entity",
+      "name": "customer entity",
+      "keywords": [
+        "customer"
+      ]
+    },
+    {
+      "type": "foreign_key",
+      "name": "order lines -> orders",
+      "from_table": [
+        "order_item",
+        "order_line",
+        "line_item",
+        "order_product"
+      ],
+      "to_table": [
+        "order"
+      ]
+    },
+    {
+      "type": "foreign_key",
+      "name": "order lines -> products",
+      "from_table": [
+        "order_item",
+        "order_line",
+        "line_item",
+        "order_product"
+      ],
+      "to_table": [
+        "product"
+      ]
+    },
+    {
+      "type": "foreign_key",
+      "name": "orders -> customers",
+      "from_table": [
+        "order"
+      ],
+      "to_table": [
+        "customer"
+      ]
+    },
+    {
+      "type": "traced",
+      "code": "FR-003",
+      "sections": [
+        "tables"
+      ],
+      "allow_uncovered": false
+    },
+    {
+      "type": "asks_question",
+      "name": "asks about currencies",
+      "keywords": [
+        "currenc"
+      ]
+    }
+  ],
+  "architecture": {
+    "overview": "A web shop with an API and one PostgreSQL database.",
+    "technology_stack": [
+      {
+        "layer": "frontend",
+        "choice": "React",
+        "reason": "A single-page web app.",
+        "alternatives": [
+          "Vue"
+        ],
+        "source": "inferred"
+      },
+      {
+        "layer": "backend",
+        "choice": "Django",
+        "reason": "Admin and ORM included.",
+        "alternatives": [
+          "FastAPI"
+        ],
+        "source": "inferred"
+      },
+      {
+        "layer": "database",
+        "choice": "PostgreSQL",
+        "reason": "Relational data with constraints.",
+        "alternatives": [
+          "MySQL"
+        ],
+        "source": "inferred"
+      }
+    ],
+    "components": [
+      {
+        "name": "Web app",
+        "type": "frontend",
+        "responsibility": "Screens for users and staff.",
+        "requirement_codes": [
+          "FR-001",
+          "FR-002",
+          "FR-003",
+          "FR-004"
+        ]
+      },
+      {
+        "name": "API",
+        "type": "backend",
+        "responsibility": "Business rules and data access.",
+        "requirement_codes": [
+          "FR-001",
+          "FR-002",
+          "FR-003",
+          "FR-004"
+        ]
+      },
+      {
+        "name": "Database",
+        "type": "database",
+        "responsibility": "Stores all records.",
+        "requirement_codes": [
+          "FR-001",
+          "FR-002",
+          "FR-003",
+          "FR-004"
+        ]
+      }
+    ],
+    "infrastructure": [
+      {
+        "item": "Single application server",
+        "requirement": "Runs the API and serves the web app.",
+        "requirement_codes": []
+      }
+    ],
+    "high_level": "The web app calls the API, which stores data in PostgreSQL.",
+    "low_level": [
+      {
+        "component": "API",
+        "details": "REST endpoints, one module per area."
+      }
+    ],
+    "diagrams": [
+      {
+        "kind": "component",
+        "title": "Components",
+        "mermaid": "flowchart LR\n  web[Web app] --> api[API]\n  api --> db[Database]"
+      },
+      {
+        "kind": "data_flow",
+        "title": "Requests",
+        "mermaid": "flowchart TD\n  user((User)) --> web[Web app]\n  web -->|JSON| api[API]"
+      }
+    ],
+    "decisions": [
+      {
+        "title": "One relational database",
+        "decision": "Use one PostgreSQL database.",
+        "reason": "Small system.",
+        "alternatives": []
+      }
+    ]
+  }
+}

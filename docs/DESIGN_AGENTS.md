@@ -12,6 +12,7 @@ The Architecture Design Agent (FR-005, task 20) and the Database Design Agent (F
 - **Inferred choices are marked.** A choice the requirements don't state (such as a framework) is `source: inferred` and gives a reason. Technology fixed in the project context is followed, and is `source: context`.
 - **Diagrams** are Mermaid text: `flowchart` for component and data-flow diagrams, `erDiagram` for the ER diagram. There's no HTML, no `click` callbacks and no `%%{init}` directives, and each diagram is at most 20,000 characters. The UI renders them with Mermaid's strict security level.
 - **Recorded on every run (AR-07):** the prompt version (`architecture-design-v1`, `database-design-v1`), the model and the input hash.
+- **Evaluation set (AR-01, task 25):** after changing a design prompt, schema, code check or model, run `python backend/manage.py run_agent_evals --agent architecture_design` (or `database_design`) and compare with the previous run. Cases and check types: `agents/evals/cases/<agent>/` and each agent's `eval_set.py` (docs/TESTING.md). Change-request runs (`design-update-v1`) are not evaluated yet.
 
 ## Architecture Design Agent
 **Input:**

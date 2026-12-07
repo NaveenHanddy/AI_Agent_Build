@@ -294,7 +294,9 @@ def test_crash_marks_the_run_failed(fake_provider, config, monkeypatch):
     def boom(case, eval_run, config=None):
         raise RuntimeError("boom")
 
-    monkeypatch.setitem(runner.EVAL_AGENTS, AGENT, (lambda: "v-test", "requirement_analysis", boom))
+    from agents.evals import registry
+
+    monkeypatch.setattr(registry.get_agent(AGENT), "produce", boom)
     with pytest.raises(RuntimeError):
         runner.run_evals(AGENT, ["tea_shop"])
     assert AgentEvalRun.objects.get().status == "failed"

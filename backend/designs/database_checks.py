@@ -87,7 +87,9 @@ def expression_error(expression: str, columns: set[str]) -> str | None:
     return None
 
 
-def database_checks(content: dict, active: set[str], to_cover: set[str], architecture_version=None) -> list[str]:
+def database_checks(content: dict, active: set[str], to_cover: set[str], architecture: dict | None = None) -> list[str]:
+    """`architecture` is the approved architecture's content (not used by any check yet), so the
+    checks need no saved rows (the evaluation runner calls them too)."""
     errors: list[str] = []
     tables = content.get("tables", [])
     entities = content.get("entities", [])

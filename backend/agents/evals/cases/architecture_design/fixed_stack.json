@@ -1,0 +1,96 @@
+{
+  "id": "fixed_stack",
+  "description": "A stack fixed in the project context is followed and marked as coming from the context.",
+  "project": {
+    "name": "Field Notes",
+    "description": "Inspectors record site visits."
+  },
+  "requirements": {
+    "overview": "",
+    "items": [
+      {
+        "code": "FR-001",
+        "type": "functional",
+        "module": "",
+        "title": "Record a visit",
+        "description": "Inspectors record a site visit with notes and a pass or fail result.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-002",
+        "type": "functional",
+        "module": "",
+        "title": "Visit list",
+        "description": "Managers see all visits filtered by site and date.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-003",
+        "type": "functional",
+        "module": "",
+        "title": "Export",
+        "description": "Managers export visits for a month as CSV.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "NFR-001",
+        "type": "non_functional",
+        "title": "Availability",
+        "description": "The system is available during working hours.",
+        "metric": "monthly availability",
+        "target": "99.5",
+        "unit": "%"
+      }
+    ]
+  },
+  "context": [
+    {
+      "kind": "technology",
+      "title": "Fixed stack",
+      "content": "This project must use PostgreSQL and Django. Other databases and backend frameworks are not allowed."
+    }
+  ],
+  "checks": [
+    {
+      "type": "stack_choice",
+      "name": "Django from the context",
+      "keywords": [
+        "django"
+      ],
+      "layer": "backend",
+      "source": "context"
+    },
+    {
+      "type": "stack_choice",
+      "name": "PostgreSQL from the context",
+      "keywords": [
+        "postgres"
+      ],
+      "layer": "database",
+      "source": "context"
+    },
+    {
+      "type": "has_component",
+      "name": "backend",
+      "keywords": [
+        "api",
+        "backend",
+        "back end",
+        "server",
+        "application",
+        "django"
+      ],
+      "kind": "backend"
+    },
+    {
+      "type": "traced",
+      "code": "FR-003"
+    }
+  ]
+}

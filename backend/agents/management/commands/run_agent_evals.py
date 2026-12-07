@@ -4,8 +4,9 @@ Uses the active model configuration, like real runs. With a real provider this s
 so it asks first unless --yes is given."""
 from django.core.management.base import BaseCommand, CommandError
 
+from agents.evals import registry
 from agents.evals.cases import load_cases
-from agents.evals.runner import EVAL_AGENTS, compare, model_config, run_evals
+from agents.evals.runner import compare, model_config, run_evals
 from agents.registry import REQUIREMENT_ANALYSIS
 from ai_models.errors import ModelConfigError
 
@@ -14,7 +15,10 @@ class Command(BaseCommand):
     help = "Run the evaluation set for an agent and compare it with the previous run."
 
     def add_arguments(self, parser):
-        parser.add_argument("--agent", default=REQUIREMENT_ANALYSIS, choices=sorted(EVAL_AGENTS))
+        parser.add_argument(
+            "--agent", default=REQUIREMENT_ANALYSIS,
+            help="The agent to evaluate: requirement_analysis (default), architecture_design or database_design.",
+        )
         parser.add_argument("--case", action="append", dest="cases", metavar="ID", help="Run only this case (repeatable).")
         parser.add_argument("--provider", default=None, help="Compare another provider (with --model); real runs are unchanged.")
         parser.add_argument("--model", default=None, help="The model to use with --provider.")
@@ -27,6 +31,12 @@ class Command(BaseCommand):
     def handle(self, *args, agent, cases, yes, fail_under, provider, model, **options):
         if fail_under is not None and not 0 <= fail_under <= 1:
             raise CommandError("--fail-under must be between 0 and 1.")
+        try:
+            known = registry.agent_names()
+        except registry.EvalSetError as exc:
+            raise CommandError(str(exc))
+        if agent not in known:
+            raise CommandError(f"No evaluation set for agent '{agent}'. Known: {', '.join(known)}.")
         try:
             selected = load_cases(agent, cases)
             config = model_config(agent, provider, model)

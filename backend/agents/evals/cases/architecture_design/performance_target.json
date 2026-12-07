@@ -1,0 +1,84 @@
+{
+  "id": "performance_target",
+  "description": "Hard performance and availability targets trace to infrastructure.",
+  "project": {
+    "name": "Ticket Rush",
+    "description": "Ticket sales for a made-up concert hall."
+  },
+  "requirements": {
+    "overview": "",
+    "items": [
+      {
+        "code": "FR-001",
+        "type": "functional",
+        "module": "",
+        "title": "Event list",
+        "description": "Visitors see upcoming events.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "FR-002",
+        "type": "functional",
+        "module": "",
+        "title": "Buy tickets",
+        "description": "Visitors buy up to six tickets for an event.",
+        "acceptance_criteria": [
+          "It works as described."
+        ]
+      },
+      {
+        "code": "NFR-001",
+        "type": "non_functional",
+        "title": "Peak load",
+        "description": "On-sale days bring many buyers at once.",
+        "metric": "concurrent users with p95 response under 500 ms",
+        "target": "20000",
+        "unit": "users"
+      },
+      {
+        "code": "NFR-002",
+        "type": "non_functional",
+        "title": "Availability",
+        "description": "Sales must stay open.",
+        "metric": "monthly availability",
+        "target": "99.9",
+        "unit": "%"
+      }
+    ]
+  },
+  "context": [],
+  "checks": [
+    {
+      "type": "traced",
+      "name": "peak load traced to infrastructure",
+      "code": "NFR-001",
+      "sections": [
+        "infrastructure"
+      ],
+      "allow_uncovered": false
+    },
+    {
+      "type": "traced",
+      "name": "availability traced to infrastructure",
+      "code": "NFR-002",
+      "sections": [
+        "infrastructure"
+      ],
+      "allow_uncovered": false
+    },
+    {
+      "type": "has_component",
+      "name": "backend",
+      "keywords": [
+        "api",
+        "backend",
+        "back end",
+        "server",
+        "application"
+      ],
+      "kind": "backend"
+    }
+  ]
+}

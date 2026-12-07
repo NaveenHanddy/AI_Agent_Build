@@ -78,7 +78,7 @@ No test calls a real model.
 ## Section 16.4, Stage 2 added requirements
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| AR-01 | Keep an agent evaluation set and rerun it after prompt or model changes | Partly met | `agents/evals` and `run_agent_evals` (task 14) cover the requirement agent; test_agent_evals.py. **Gap:** the architecture and database agents (prompts `architecture-design-v1`, `database-design-v1`, `design-update-v1`) have no evaluation cases yet. |
+| AR-01 | Keep an agent evaluation set and rerun it after prompt or model changes | Met for the requirement, architecture and database prompts | `agents/evals` and `run_agent_evals --agent requirement_analysis \| architecture_design \| database_design`: 10 requirement cases (task 14) and 5 cases each for prompts `architecture-design-v1` and `database-design-v1` (task 25), scored with the agents' own schema and code checks; test_agent_evals.py, test_agent_evals_registry.py (requirement scores unchanged), test_design_evals.py. Change-request runs are not evaluated (see Known limits). |
 | AR-04 | A change request redoes only the affected work | Met | `designs/stale.py`, the `design_update` template; test_change_requests.py (`test_only_affected_sections_are_marked_stale`, `test_the_update_changes_only_stale_sections_in_a_new_draft`, `test_a_design_nothing_changed_for_is_carried_over_without_the_model`, `test_an_up_to_date_design_is_kept_and_its_gate_passes`); out-of-date markers in the UI |
 | AR-09 | Accept PDF, DOCX and existing SRS files | Met | `requirements/files.py`; test_requirement_files.py (`test_pdf_text_is_extracted`, `test_docx_text_is_extracted_in_order_without_headers_and_footers`, `test_zip_bomb_is_rejected_before_parsing`, `test_docx_external_entities_are_never_resolved`); frontend `analysis.test.tsx`; e2e upload |
 | AR-10 | Measurable targets for non-functional requirements | Met | Metric, target and unit on NFR items; `test_prompt_v2_asks_for_measurable_targets`, `test_nfr_without_a_target_is_retried_with_the_problem`, `test_nfr_without_a_target_can_be_saved_but_not_approved`; frontend `review.test.tsx` |
@@ -91,7 +91,7 @@ No test calls a real model.
 - **AR-08:** the whole design-agent input is masked before the model call.
 
 ## Known limits (not Stage 2 defects)
-- **Design-agent evaluation cases (AR-01):** see above. Until they exist, check design output by hand after changing a design prompt or model.
+- **Change-request runs (`design-update-v1`) are not evaluated** (AR-01). Check their output by hand after changing that prompt; a case per design agent is planned (docs/TASKS.md).
 - **Design documents** are viewed in the app; there is no DOCX or PDF of an architecture or database design.
 - **Design editing** is a JSON editor checked by the backend, not a form.
 - **Not yet checked by the project owner:** a design workflow with a real model and the real `.env`. See the owner checklist below.

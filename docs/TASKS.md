@@ -32,3 +32,6 @@ Decisions (approved 2026-12-04):
 - [x] 22. Change requests (AR-04): when a new requirement version is approved, mark only the affected design sections stale and re-run with just the changes; approved designs are never overwritten (a new draft instead)
 - [x] 23. Screens: workflow progress and approval gates, architecture and database review, edit and approval with diagrams, stale markers, upload and export
 - [x] 24. Stage 2 acceptance check: extend the browser journey (upload, then requirements, architecture, database and export), check against the Stage 2 parts of the SRS, update SETUP.md
+- [x] 25. Design-agent evaluation cases (AR-01): 5 made-up cases each for the architecture and database agents; check types registered per agent (`eval_set.py`), so later agents add their own; requirement scores unchanged; `run_agent_evals --agent architecture_design | database_design`
+
+Later (with the Stage 3 evaluation work): add one change-request case per design agent, so the `design-update-v1` prompt is evaluated too (docs/ACCEPTANCE.md, Known limits).

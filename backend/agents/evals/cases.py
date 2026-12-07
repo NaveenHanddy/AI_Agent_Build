@@ -1,6 +1,7 @@
-"""Evaluation cases: made-up requirement texts with checks (docs/TESTING.md, Agent evaluations).
+"""Evaluation cases with checks (docs/TESTING.md, Agent evaluations).
 
-Each case is a JSON file in agents/evals/cases/<agent>/. Only made-up text belongs there:
+Each case is a JSON file in agents/evals/cases/<agent>/. CheckSpec and EvalCase below are the
+requirement agent's; the design agents' case models are in agents.evals.design. Only made-up text belongs there:
 example.com/.org addresses, fictional numbers and fake keys.
 """
 import json
@@ -73,9 +74,22 @@ class EvalCase(BaseModel):
     checks: list[CheckSpec] = Field(min_length=1)
 
 
-def load_cases(agent: str, only: Optional[list[str]] = None) -> list[EvalCase]:
+def load_cases(agent: str, only: Optional[list[str]] = None) -> list[BaseModel]:
+    """The agent's cases, validated with its case model; every check is validated against the
+    check types registered for that agent (agents.evals.registry)."""
+    from agents.evals import registry
+
+    case_model = registry.get_agent(agent).case_model
     folder = CASES_DIR / agent
-    cases = [EvalCase.model_validate(json.loads(path.read_text())) for path in sorted(folder.glob("*.json"))]
+    cases = []
+    for path in sorted(folder.glob("*.json")):
+        raw = json.loads(path.read_text())
+        try:
+            case = case_model.model_validate(raw)
+            case.checks = [registry.parse_check(agent, check) for check in raw.get("checks", [])]
+        except ValueError as exc:
+            raise ValueError(f"{path.name}: {exc}") from exc
+        cases.append(case)
     ids = [case.id for case in cases]
     if len(ids) != len(set(ids)):
         raise ValueError("Two evaluation cases have the same id.")
