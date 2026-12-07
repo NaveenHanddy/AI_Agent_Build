@@ -60,7 +60,12 @@ The rules for tasks 27–53 (docs/TASKS.md, SRS 16.5). Repositories, files in th
 
 ### Scanning (task 36, AR-13, AR-23)
 - Trivy (vulnerabilities and licences), Gitleaks (secrets), the profile's linters and our own Semgrep rules, all run as Docker images in the sandbox. A secret finding records its location and rule, never the secret.
-- **Semgrep registry licence:** rules from the public Semgrep Registry are published under the Semgrep Rules License, which is not an open-source licence and limits some uses. We use only rules we write ourselves, or vendored rules whose licence allows our use, with their source and licence noted in `backend/stacks/semgrep/`. Check the licence before vendoring any rule.
+- **Semgrep licences:**
+  - The Semgrep engine is LGPL 2.1. We run it as a separate tool in a Docker image and don't link to it.
+  - Rules from Semgrep's own `semgrep-rules` repository (the Semgrep Registry) are licensed for internal business use only. That matters only if we sell the platform or offer it as a service. Until then they may be used, but anything vendored from there is marked so it can be removed before such a change.
+  - Third-party rules in the registry have their own licences (some are AGPL). Check each rule's licence before vendoring it.
+  - Rules we write ourselves have no restriction, as long as they are not derived from Semgrep's rules.
+  - Every vendored rule records its source and licence in `backend/stacks/semgrep/`, and our own rules are kept apart from vendored ones.
 
 ### Tests (AR-25)
 - Automated tests use the fake model provider, `FakeSandbox` and local Git repositories in temporary folders: no real model, no real network. Real Docker runs only in the opt-in `pytest -m sandbox` tests.
