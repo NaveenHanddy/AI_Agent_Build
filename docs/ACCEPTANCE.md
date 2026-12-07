@@ -94,10 +94,17 @@ No test calls a real model.
 - **Change-request runs (`design-update-v1`) are not evaluated** (AR-01). Check their output by hand after changing that prompt; a case per design agent is planned (docs/TASKS.md).
 - **Design documents** are viewed in the app; there is no DOCX or PDF of an architecture or database design.
 - **Design editing** is a JSON editor checked by the backend, not a form.
-- **Not yet checked by the project owner:** a design workflow with a real model and the real `.env`. See the owner checklist below.
+- **Checked by the project owner** with a real model and the real `.env` on 2026-12-07 (owner checklist below).
 
 ## Owner checklist (Stage 2)
 Run these with your own `.env` and record the date here:
 1. `python backend/manage.py migrate` finishes, and `pytest`, `pytest -m e2e` and `cd frontend && npm test` pass.
 2. With the server, worker and `npm run dev` running, the "Design (Stage 2)" steps in docs/SETUP.md section 5 work with made-up requirements and a real model: both designs are produced, the diagrams are drawn, and the SQL script downloads.
 3. Approving a changed requirements version marks the affected design sections out of date, and **Update designs** produces new drafts.
+
+**Done by the owner on 2026-12-07.** Released as v2.0.0 the same day.
+
+## Changes after the Stage 2 check, before v2.0.0
+- **AR-01 (task 25):** evaluation cases for the architecture and database agents; the known gap is closed except for change-request runs (above).
+- **Form errors:** errors clear when a field is edited or the tab changes, keep their space, and a reply from a program that isn't the API is named as such (rules in docs/TESTING.md).
+- **Tests at release:** backend 623 (`pytest`), frontend 73 (`npm test`), two browser journeys (`pytest -m e2e`); no test calls a real model.
