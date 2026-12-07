@@ -6,6 +6,7 @@ import { api } from "../api/endpoints";
 import { ACTIVE_RUN, RESUMABLE_RUN, type Analysis, type Project, type Version } from "../api/types";
 import { usePolling } from "../hooks/usePolling";
 import { Badge, ErrorMessage, formatDate, STATUS_TONE } from "./common";
+import { RequirementFiles } from "./RequirementFiles";
 
 const POLL_MS = 2000;
 
@@ -119,6 +120,7 @@ export function AnalysisPanel({ project }: { project: Project }) {
           {saved && <p className="success">{saved}</p>}
         </section>
       )}
+      <RequirementFiles project={project} canEdit={canEdit} />
 
       <section className="card">
         <div className="row">

@@ -38,6 +38,20 @@ export interface RequirementInput {
   created_at: string;
 }
 
+/** An uploaded requirement file (task 16); its text was saved as requirement input `requirement_id`. */
+export interface RequirementFile {
+  id: number;
+  project_id: number;
+  name: string;
+  content_type: string;
+  size_bytes: number;
+  sha256: string;
+  characters: number;
+  requirement_id: number;
+  uploaded_by: UserRef;
+  created_at: string;
+}
+
 export type ItemType = "functional" | "non_functional" | "business_rule" | "technical";
 
 export interface Item {

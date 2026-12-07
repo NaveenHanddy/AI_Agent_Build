@@ -23,7 +23,7 @@ Decisions (approved 2026-12-04):
 - [x] 14. Agent evaluation set (AR-01): made-up requirement texts with checks; `run_agent_evals` scores a prompt or model and saves the result with prompt and model version; fake provider in tests, real model run by hand
 - [x] 14b. Model providers: OpenAI, Anthropic (Claude), Google Gemini, Groq and any OpenAI-compatible platform, chosen in ai_model_config; keys only in .env; evals can compare providers
 - [x] 15. Measurable non-functional requirements (AR-10): metric, target and unit on NFR items; prompt v2, validation, edit fields, SRS output; existing NFRs flagged "needs a target"; re-run the evals
-- [ ] 16. File input (AR-09): upload PDF, DOCX, Markdown or text (including an existing SRS); extracted text becomes a requirement input; type and size limits; files are untrusted data (AR-05)
+- [x] 16. File input (AR-09): upload PDF, DOCX, Markdown or text (including an existing SRS); extracted text becomes a requirement input; type and size limits; files are untrusted data (AR-05)
 - [ ] 17. SRS export (FR-004): DOCX and PDF of an approved version's frozen SRS; draft exports watermarked
 - [ ] 18. Project context (FR-019): approved requirements, architecture decisions, standards and technology choices per project; context assembled for each agent; input hashes so unchanged inputs are not analysed again; isolated per project
 - [ ] 19. Orchestrator (FR-016, FR-024): workflow runs and steps with dependencies on agent_executions and the agent registry; order, retries, resume, execution log; owner approval gates; approval history for all types (requirement approval moves onto it)

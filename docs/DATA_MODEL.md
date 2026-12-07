@@ -50,7 +50,7 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 | Table | Task | Key fields |
 |---|---|---|
 | requirement_items (new fields) | 15 | metric, target, unit (blank except for non_functional) |
-| requirement_files | 16 | project, uploaded_by, original_name (display only, never used as a path), content_type (detected from the bytes), size_bytes, sha256, storage_path (generated: `<project_id>/<uuid>`), status (extracted, failed), error, extracted_input (project_requirements, set when extraction succeeds) |
+| requirement_files | 16 (built) | project, uploaded_by, original_name (display only, never used as a path), content_type (detected from the bytes), size_bytes, sha256, storage_path (generated: `<project_id>/<uuid>` under `MEDIA_ROOT`), characters, extracted_input (the project_requirements row holding its text). Only files whose text was extracted are stored: a rejected upload leaves no row and no file, only an audit entry. |
 | project_context | 18 | project, kind (requirements, architecture_decision, standard, technology), title, content, source_requirement_version or source_design_version (null for entries people write), active, created_by |
 | agent_executions (new field) | 18 | input_hash: sha256 of the agent's assembled input (source version ids, context, prompt version, model) |
 | workflow_runs | 19 | project, template (`design`, `design_update`), status (pending, running, waiting_approval, succeeded, failed, cancelled), input (JSON: requirement_version_id, and for `design_update` the changed codes), created_by, started_at, finished_at, error |

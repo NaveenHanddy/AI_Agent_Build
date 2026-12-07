@@ -7,3 +7,4 @@ dist/
 staticfiles/
 .~lock.*#
 .~lock.*#
+media/

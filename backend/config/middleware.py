@@ -4,8 +4,10 @@ Ninja's own exception handlers cover errors raised inside API views. This middle
 covers the rest: unmatched paths (404), wrong methods (405), CSRF failures (403) and
 any other non-JSON error response produced by Django for an /api/ request.
 """
+import re
 from http import HTTPStatus
 
+from django.conf import settings
 from django.http import JsonResponse
 
 ERROR_CODES = {
@@ -15,6 +17,8 @@ ERROR_CODES = {
     404: "not_found",
     405: "method_not_allowed",
     409: "conflict",
+    413: "too_large",
+    415: "unsupported_type",
     422: "validation_error",
     429: "rate_limited",
     500: "internal_error",
@@ -62,3 +66,33 @@ class ApiErrorShapeMiddleware:
                 shaped["Allow"] = response["Allow"]
             return shaped
         return response
+
+
+UPLOAD_PATH = re.compile(r"^/api/projects/\d+/requirement-files/?$")
+MULTIPART_OVERHEAD = 64 * 1024
+
+
+class UploadSizeMiddleware:
+    """Refuse an oversized file upload (413) from its Content-Length, before Django reads the
+    body (the CSRF check would otherwise parse it first). nginx has the same limit."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.method == "POST" and UPLOAD_PATH.match(request.path):
+            try:
+                length = int(request.META.get("CONTENT_LENGTH") or 0)
+            except ValueError:
+                length = 0
+            limit = settings.REQUIREMENT_FILE_MAX_BYTES
+            if length > limit + MULTIPART_OVERHEAD:
+                return JsonResponse(
+                    {"error": {"code": "too_large", "message": f"The file is larger than {_megabytes(limit)}."}},
+                    status=413,
+                )
+        return self.get_response(request)
+
+
+def _megabytes(size: int) -> str:
+    return f"{size / (1024 * 1024):g} MB"

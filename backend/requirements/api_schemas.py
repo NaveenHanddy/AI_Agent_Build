@@ -34,6 +34,24 @@ class ItemOut(Schema):
     unit: str
 
 
+class RequirementFileOut(Schema):
+    id: int
+    project_id: int
+    name: str = Field(alias="original_name")
+    content_type: str
+    size_bytes: int
+    sha256: str
+    characters: int
+    requirement_id: int = Field(alias="extracted_input_id")
+    uploaded_by: UserRef
+    created_at: datetime
+
+
+class RequirementFileUploadOut(Schema):
+    file: RequirementFileOut
+    requirement: RequirementOut
+
+
 class VersionSummaryOut(Schema):
     id: int
     project_id: int

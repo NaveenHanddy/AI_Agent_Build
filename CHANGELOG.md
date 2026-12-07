@@ -5,6 +5,7 @@ Each finished stage is a release, tagged in git as `vN.0.0`. Fixes to a released
 ## Unreleased
 - Stage 2 (Design) task list: docs/TASKS.md, tasks 13–24.
 - Stage 2 design docs: DATA_MODEL, API, ARCHITECTURE and SECURITY (planned sections), and the new DESIGN_AGENTS.md.
+- File input (AR-09): upload PDF, Word (DOCX), Markdown or text, such as an existing SRS, on the Requirements tab; its text becomes requirement input. Type detected from the bytes, 10 MB limit, files kept for download. New dependencies `pypdf` and `python-docx`; migration `requirements.0004_requirement_files`; nginx allows 11 MB on the upload path only.
 - Measurable non-functional requirements (AR-10): metric, target and unit on NFRs; prompt `requirement-analysis-v2` proposes inferred targets with a question; approval is blocked until every NFR has a target; targets in the editor and the SRS. Migration `requirements.0003_item_targets`.
 - Model providers beyond OpenAI: Anthropic (Claude), Google Gemini, Groq and any OpenAI-compatible platform, chosen with `seed_model_config --provider`; `run_agent_evals --provider --model` compares them.
 - Agent evaluation set (AR-01): 10 made-up cases with deterministic checks; `manage.py run_agent_evals` scores the active prompt and model, saves the run and compares it with the previous one.

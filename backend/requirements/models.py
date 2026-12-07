@@ -148,3 +148,25 @@ class SrsDocument(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"SRS for {self.version}"
+
+
+class RequirementFile(TimeStampedModel):
+    """An uploaded requirement document (task 16). Only files whose text was extracted are kept;
+    the text is saved as a ProjectRequirement. The file is untrusted data (docs/SECURITY.md)."""
+
+    project = models.ForeignKey("projects.Project", on_delete=models.CASCADE, related_name="requirement_files")
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    original_name = models.CharField(max_length=255)  # Display only; never used as a path.
+    content_type = models.CharField(max_length=100)  # Detected from the bytes.
+    size_bytes = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64)
+    storage_path = models.CharField(max_length=100, unique=True)  # <project_id>/<uuid>, under MEDIA_ROOT
+    characters = models.PositiveIntegerField()
+    extracted_input = models.OneToOneField(ProjectRequirement, on_delete=models.CASCADE, related_name="file")
+
+    class Meta:
+        db_table = "requirement_files"
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"File {self.pk} ({self.original_name}) for project {self.project_id}"

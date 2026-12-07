@@ -44,7 +44,9 @@ export async function send<T>(method: Method, path: string, body?: unknown): Pro
   if (unsafe) await ensureCsrf();
 
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (file uploads) sets its own multipart Content-Type with the boundary.
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (unsafe) headers["X-CSRFToken"] = getCookie("csrftoken") ?? "";
 
   let response: Response;
@@ -53,7 +55,7 @@ export async function send<T>(method: Method, path: string, body?: unknown): Pro
       method,
       headers,
       credentials: "same-origin",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "network_error", "Could not reach the server. Check your connection and try again.");
@@ -74,7 +76,8 @@ export async function send<T>(method: Method, path: string, body?: unknown): Pro
     throw new ApiError(
       response.status,
       error?.code ?? "error",
-      error?.message ?? `The request failed (HTTP ${response.status}).`,
+      error?.message ??
+        (response.status === 413 ? "The file is too large." : `The request failed (HTTP ${response.status}).`),
     );
   }
   return { status: response.status, data: data as T };

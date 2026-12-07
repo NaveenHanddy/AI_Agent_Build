@@ -47,7 +47,9 @@ Edit `.env`. It holds secrets: never commit it, paste it anywhere or share it.
 | AI_PROVIDERS and AI_PROVIDER_<NAME>_… | empty | Other OpenAI-compatible platforms (see below). |
 | AI_MODEL_MAX_OUTPUT_TOKENS | 16000 | Longest reply per model call. |
 | AI_MODEL_TIMEOUT_SECONDS, AI_MODEL_MAX_RETRIES | 60, 3 | Per model call. |
-| REQUIREMENT_MAX_CHARS | 50000 | Longest requirement text accepted. |
+| REQUIREMENT_MAX_CHARS | 50000 | Longest requirement text accepted, typed or extracted from a file. |
+| DJANGO_MEDIA_ROOT | `<repo>/media` | Where uploaded requirement files are kept (server: `/srv/ai-platform/media`). Never served by nginx. |
+| REQUIREMENT_FILE_MAX_BYTES, REQUIREMENT_FILE_MAX_PAGES | 10485760, 500 | Largest upload and most PDF pages. If you raise the size, raise `client_max_body_size` for the upload location in the nginx config too. |
 | AGENT_MAX_TOKENS_PER_RUN, AGENT_RUN_TIME_LIMIT_SECONDS | 100000, 600 | A run that goes over is stopped with a readable error. |
 | DJANGO_LOG_LEVEL | `WARNING` | Logs go to the terminal, or to the systemd journal on a server. |
 | DJANGO_CSRF_TRUSTED_ORIGINS, DJANGO_BEHIND_HTTPS_PROXY, DJANGO_SECURE_SSL_REDIRECT, DJANGO_SECURE_HSTS_SECONDS, DJANGO_STATIC_ROOT | leave empty, `false` or `0` | Server only: see section 7. |
@@ -130,7 +132,9 @@ nginx serves the built app and passes `/api` and `/admin` to Gunicorn. A Celery 
    DJANGO_SECURE_SSL_REDIRECT=true
    DJANGO_SECURE_HSTS_SECONDS=3600
    DJANGO_STATIC_ROOT=/srv/ai-platform/staticfiles
+   DJANGO_MEDIA_ROOT=/srv/ai-platform/media
    ```
+   - Create the media folder for the service user only: `install -d -m 700 -o <service user> /srv/ai-platform/media`.
    - Raise HSTS to 31536000 once HTTPS has worked for a while.
    - Set `DJANGO_BEHIND_HTTPS_PROXY=true` only behind nginx as configured here: it makes Django trust nginx's `X-Forwarded-Proto` header.
 3. **Build and check:**
@@ -174,7 +178,7 @@ Restarting the worker waits for a running analysis to finish, up to its time lim
 
 ## 8. Operations
 - **Logs:** `journalctl -u ai-platform-web -u ai-platform-worker`. Log lines never include requirement text, model output or keys. However, a traceback from an unexpected crash can show data from the code that failed, so keep the journal as private as the database.
-- **Backups:** `pg_dump -Fc ai_platform > ai_platform-$(date +%F).dump`. Restore with `pg_restore -d ai_platform`. The database holds everything, including runs, usage and the audit log, so back it up daily and keep `.env` somewhere safe.
+- **Backups:** `pg_dump -Fc ai_platform > ai_platform-$(date +%F).dump`. Restore with `pg_restore -d ai_platform`. The database holds everything except uploaded files, including runs, usage and the audit log, so back it up daily and keep `.env` somewhere safe. Back up `DJANGO_MEDIA_ROOT` with it (for example `tar czf media-$(date +%F).tgz -C /srv/ai-platform media`); the requirement text extracted from each file is in the database either way.
 - **Rotating a model key:** change the provider's key (such as `GEMINI_API_KEY`) in `.env`, then restart both services.
 - **Stuck runs:** if a worker dies, its run is marked *interrupted* about 11 minutes after its last update, and an editor can **Resume** it. A run that stays *pending* means no worker is running or Redis is down.
 - **Usage:** each project's **Usage** tab shows tokens per run. Costs aren't calculated in Stage 1.

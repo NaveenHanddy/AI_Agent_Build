@@ -1,14 +1,20 @@
 """Requirement input and version endpoints (docs/API.md). Access goes through
 projects.access / requirements.access: 404 for non-members, 403 for a role too low."""
+import logging
+
 from django.db.models import Count, Q
+from django.http import FileResponse
 from ninja import Router, Status
 from ninja.errors import HttpError
 
 from config.schemas import ErrorOut
 from projects.access import Role, get_membership
 from requirements.access import get_version_for_user
+from audit.services import record
 from requirements.api_schemas import (
     ApproveIn,
+    RequirementFileOut,
+    RequirementFileUploadOut,
     RequirementIn,
     RequirementOut,
     SrsOut,
@@ -16,18 +22,22 @@ from requirements.api_schemas import (
     VersionOut,
     VersionSummaryOut,
 )
-from requirements.models import RequirementVersion, SrsDocument
+from requirements.files import TEXT, FileRejected
+from requirements.models import RequirementFile, RequirementVersion, SrsDocument
 from requirements.services import (
     RequirementError,
     approve_version,
     change_summary,
     edit_version,
     latest_approval,
+    stored_file_path,
     submit_requirement,
+    upload_requirement_file,
 )
 from requirements.srs import build_srs
 
 router = Router(tags=["requirements"])
+logger = logging.getLogger(__name__)
 
 ERRORS = {401: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut, 422: ErrorOut}
 MAX_ERRORS_SHOWN = 10
@@ -87,6 +97,68 @@ def create_requirement(request, project_id: int, data: RequirementIn):
             "created_at": requirement.created_at,
         },
     )
+
+
+def _requirement_out(requirement) -> dict:
+    return {
+        "id": requirement.id,
+        "project_id": requirement.project_id,
+        "text": requirement.raw_text,
+        "created_by": requirement.created_by,
+        "created_at": requirement.created_at,
+    }
+
+
+UPLOAD_ERRORS = {**ERRORS, 400: ErrorOut, 413: ErrorOut, 415: ErrorOut}
+
+
+@router.post("/projects/{int:project_id}/requirement-files", response={201: RequirementFileUploadOut, **UPLOAD_ERRORS})
+def upload_requirement_file_view(request, project_id: int):
+    """Upload a PDF, DOCX, Markdown or text file (multipart field `file`; owner or editor).
+
+    The type is detected from the bytes. The extracted text is saved as a requirement input,
+    ready for analysis, and the original file is kept for download. Rejected files are not stored.
+    """
+    membership = get_membership(request.auth, project_id, Role.EDITOR)
+    project = membership.project
+    # An oversized body was already refused by config.middleware.UploadSizeMiddleware.
+    try:
+        upload = request.FILES.get("file")
+        if upload is None:
+            raise HttpError(422, "Choose a file to upload (form field 'file').")
+        stored = upload_requirement_file(project, request.auth, upload.name or "", upload.read())
+    except FileRejected as exc:
+        record("requirement.file_rejected", user=request.auth, project=project, reason=exc.reason, status=exc.status)
+        raise HttpError(exc.status, exc.message) from None
+    except RequirementError as exc:
+        _raise(exc)
+    return Status(201, {"file": stored, "requirement": _requirement_out(stored.extracted_input)})
+
+
+@router.get("/projects/{int:project_id}/requirement-files", response={200: list[RequirementFileOut], **ERRORS})
+def list_requirement_files(request, project_id: int):
+    """Uploaded files of the project, newest first."""
+    get_membership(request.auth, project_id)
+    return Status(200, list(RequirementFile.objects.filter(project_id=project_id).select_related("uploaded_by")))
+
+
+@router.get("/requirement-files/{int:file_id}/download", response={200: None, **ERRORS})
+def download_requirement_file(request, file_id: int):
+    """The original file, as an attachment. Text and Markdown are sent as text/plain."""
+    upload = RequirementFile.objects.filter(pk=file_id).first()
+    if upload is None:
+        raise HttpError(404, "Not found.")
+    get_membership(request.auth, upload.project_id)
+    try:
+        handle = stored_file_path(upload.storage_path).open("rb")
+    except (OSError, ValueError):
+        logger.warning("Stored file for requirement file %s is missing", upload.id)
+        raise HttpError(404, "The stored file is missing.") from None
+    content_type = upload.content_type if upload.content_type.startswith("application/") else f"{TEXT}; charset=utf-8"
+    response = FileResponse(handle, as_attachment=True, filename=upload.original_name, content_type=content_type)
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @router.get("/projects/{int:project_id}/versions", response={200: list[VersionSummaryOut], **ERRORS})

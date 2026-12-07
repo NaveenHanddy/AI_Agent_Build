@@ -70,6 +70,15 @@ Rules:
 Version: `{"id", "project_id", "number", "status": "draft"|"approved", "source_input_id", "content": {overview, modules, dependencies, assumptions, clarification_questions}, "items": [...], "created_by", "created_at", "updated_at"}`.
 Item: `{"code", "type", "module", "title", "description", "priority", "source", "status": "active"|"removed", "acceptance_criteria": [...], "metric", "target", "unit"}`. `metric`, `target` and `unit` apply to non-functional items (metric and target together, or neither); they are cleared on other types.
 
+### Requirement files (task 16)
+| Endpoint | Role | Body | Success | Errors |
+|---|---|---|---|---|
+| POST /projects/{id}/requirement-files | editor | multipart form, field `file`: PDF, DOCX, Markdown or UTF-8 text, at most `REQUIREMENT_FILE_MAX_BYTES` (10 MB) | 201 `{file, requirement}`: the extracted text is saved as a requirement input, so the next analysis uses it | 400 (malformed multipart), 403, 404, 409 (archived project), 413 `too_large`, 415 `unsupported_type` (including macro-enabled Word files), 422 (no file, no text found such as a scanned PDF, password-protected or damaged file, too many pages, or text longer than `REQUIREMENT_MAX_CHARS`) |
+| GET /projects/{id}/requirement-files | viewer | none | 200 list, newest first | 404 |
+| GET /requirement-files/{id}/download | viewer of its project | none | 200 the original bytes as an attachment. PDF and DOCX keep their type; Markdown and text are `text/plain; charset=utf-8` | 404 (no access, or the stored file is missing) |
+
+File: `{"id", "project_id", "name", "content_type", "size_bytes", "sha256", "characters", "requirement_id", "uploaded_by", "created_at"}`. An existing SRS is uploaded like any other document and re-analysed; its FR/NFR codes are not imported.
+
 Requirement text is stored exactly as sent and never edited. Versions are created by an analysis or by editing an approved version.
 
 ## Editing, approval and SRS
@@ -111,9 +120,6 @@ Same rules as Stage 1: session and CSRF, the error shape, 404 for projects the u
 
 | Endpoint | Role | Task | Purpose |
 |---|---|---|---|
-| POST /projects/{id}/requirement-files | editor | 16 | Multipart upload (`file`): PDF, DOCX, Markdown or text, at most `REQUIREMENT_FILE_MAX_BYTES` (10 MB). Returns 201 `{file, requirement}` with the extracted text saved as a requirement input. 415 for other types, 413 if too large, 422 if no text could be extracted or it is longer than `REQUIREMENT_MAX_CHARS`. |
-| GET /projects/{id}/requirement-files | viewer | 16 | List uploads |
-| GET /requirement-files/{id}/download | viewer | 16 | The original file, as an attachment |
 | GET /versions/{id}/export?format=docx\|pdf | viewer | 17 | The SRS as a document. A draft's export is watermarked. |
 | GET, POST /projects/{id}/context | viewer, editor | 18 | List and add context entries (standards, technology) |
 | PATCH, DELETE /context/{id} | editor | 18 | Change, deactivate |

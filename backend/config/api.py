@@ -6,6 +6,7 @@ import logging
 
 from django.db import DatabaseError, connection
 from django.http import Http404, HttpRequest, HttpResponse
+from django.http.multipartparser import MultiPartParserError
 from ninja import NinjaAPI, Schema, Status
 from ninja.errors import AuthenticationError, HttpError, ValidationError
 from ninja.security import django_auth
@@ -49,6 +50,11 @@ def on_authentication_error(request, exc):
 def on_http_error(request, exc: HttpError):
     code = getattr(exc, "code", None) or error_code_for(exc.status_code)
     return error_response(request, exc.status_code, code, str(exc))
+
+
+@api.exception_handler(MultiPartParserError)
+def on_bad_multipart(request, exc):
+    return error_response(request, 400, "bad_request", "The upload could not be read. Send it as multipart form data.")
 
 
 @api.exception_handler(Http404)

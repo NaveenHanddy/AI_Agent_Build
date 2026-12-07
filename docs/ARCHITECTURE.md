@@ -84,7 +84,7 @@ React UI -> API -> workflows (orchestrator) -> Celery -> agent registry -> requi
   - `designs`: design versions, editing, approval, the SQL generator, staleness
   - `context`: project context
 - **New agent packages:** `agents/architecture_agent`, `agents/database_agent`, and `agents/evals` (eval cases and scoring).
-- **File input:** goes in `requirements` (`requirement_files`). Exports are `requirements/export.py`.
+- **File input (built):** `requirements/files.py` (type detection and extraction), `services.upload_requirement_file`, the `requirement_files` table, and `config.middleware.UploadSizeMiddleware`. Extraction runs in the upload request, not in Celery: files are at most 10 MB and 500 pages. Exports are `requirements/export.py`.
 
 ### Orchestrator (task 19)
 - A workflow template is a list of tasks with dependencies, defined in code. Template `design`:

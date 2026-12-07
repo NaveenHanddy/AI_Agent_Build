@@ -20,6 +20,7 @@ const base = {
   "GET /projects/7": project("editor"),
   "GET /projects/7/usage": EMPTY_USAGE,
   "GET /projects/7/versions": [],
+  "GET /projects/7/requirement-files": [],
 };
 
 async function poll() {
@@ -161,5 +162,66 @@ describe("requirements and analysis", () => {
     expect(api.find("POST", "/projects/7/analyses")[0].body).toEqual({
       answers: [{ question_id: "Q1", answer: "Visa only" }],
     });
+  });
+});
+
+describe("requirement files (task 16)", () => {
+  const uploaded = {
+    id: 3, project_id: 7, name: "Shop SRS.docx",
+    content_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    size_bytes: 52_000, sha256: "a".repeat(64), characters: 1234, requirement_id: 9,
+    uploaded_by: { id: 1, username: "olivia" }, created_at: "2026-12-03T10:00:00Z",
+  };
+
+  it("uploads a file as multipart and lists it with a download link", async () => {
+    let files: unknown[] = [];
+    const api = fakeApi({
+      ...base,
+      "GET /projects/7/requirement-files": () => ({ body: files }),
+      "POST /projects/7/requirement-files": () => {
+        files = [uploaded];
+        return { status: 201, body: { file: uploaded, requirement: { id: 9, project_id: 7, text: "x", created_by: USER, created_at: "" } } };
+      },
+    });
+    const { user } = renderApp("/projects/7");
+
+    expect(await screen.findByText("No files uploaded yet.")).toBeInTheDocument();
+    const file = new File(["made-up"], "Shop SRS.docx", { type: "application/octet-stream" });
+    await user.upload(screen.getByLabelText("File"), file);
+    await user.click(screen.getByRole("button", { name: "Upload file" }));
+
+    expect(
+      await screen.findByText("Extracted 1234 characters from Shop SRS.docx (requirement text #9). You can now run the analysis."),
+    ).toBeInTheDocument();
+    const call = api.find("POST", "/projects/7/requirement-files")[0];
+    expect(call.body).toBeInstanceOf(FormData);
+    expect(((call.body as FormData).get("file") as File).name).toBe("Shop SRS.docx");
+    expect(call.headers["Content-Type"]).toBeUndefined();
+    expect(call.headers["X-CSRFToken"]).toMatch(/^token-/);
+    const link = screen.getByRole("link", { name: "Shop SRS.docx" });
+    expect(link).toHaveAttribute("href", "/api/requirement-files/3/download");
+    expect(screen.getByText("Word")).toBeInTheDocument();
+    expect(screen.getByText("51 KB")).toBeInTheDocument();
+  });
+
+  it("shows why a file was refused", async () => {
+    fakeApi({
+      ...base,
+      "POST /projects/7/requirement-files": () => apiError(415, "unsupported_type", "Only PDF, Word (DOCX), Markdown and plain text files are accepted."),
+    });
+    const { user } = renderApp("/projects/7");
+
+    await user.upload(await screen.findByLabelText("File"), new File(["MZ"], "setup.pdf"));
+    await user.click(screen.getByRole("button", { name: "Upload file" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Only PDF, Word (DOCX), Markdown and plain text files are accepted.");
+  });
+
+  it("lets viewers download but not upload", async () => {
+    fakeApi({ ...base, "GET /projects/7": project("viewer"), "GET /projects/7/requirement-files": [uploaded] });
+    renderApp("/projects/7");
+
+    expect(await screen.findByRole("link", { name: "Shop SRS.docx" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("File")).not.toBeInTheDocument();
   });
 });

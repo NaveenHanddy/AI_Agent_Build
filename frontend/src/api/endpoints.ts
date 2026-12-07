@@ -5,6 +5,7 @@ import type {
   ItemInput,
   Member,
   Project,
+  RequirementFile,
   RequirementInput,
   Role,
   Srs,
@@ -48,6 +49,13 @@ export const api = {
   // Requirements and analyses.
   submitRequirement: (projectId: number, text: string) =>
     request<RequirementInput>("POST", `/projects/${projectId}/requirements`, { text }),
+  async uploadRequirementFile(projectId: number, file: File): Promise<{ file: RequirementFile; requirement: RequirementInput }> {
+    const form = new FormData();
+    form.append("file", file);
+    return request("POST", `/projects/${projectId}/requirement-files`, form);
+  },
+  listRequirementFiles: (projectId: number) => request<RequirementFile[]>("GET", `/projects/${projectId}/requirement-files`),
+  requirementFileUrl: (id: number) => `/api/requirement-files/${id}/download`,
   startAnalysis: (projectId: number, answers: { question_id: string; answer: string }[] = []) =>
     request<Analysis>("POST", `/projects/${projectId}/analyses`, { answers }),
   getAnalysis: (id: number) => request<Analysis>("GET", `/analyses/${id}`),

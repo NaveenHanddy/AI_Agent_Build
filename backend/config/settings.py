@@ -41,6 +41,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "config.middleware.ApiErrorShapeMiddleware",
+    "config.middleware.UploadSizeMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -204,6 +205,17 @@ if AGENT_RUN_TIME_LIMIT_SECONDS <= 0:
 REQUIREMENT_MAX_CHARS = env.int("REQUIREMENT_MAX_CHARS", default=50000)
 if REQUIREMENT_MAX_CHARS <= 0:
     raise ImproperlyConfigured("REQUIREMENT_MAX_CHARS must be positive.")
+
+# Uploaded requirement files (task 16, docs/SECURITY.md). Stored outside the web root and
+# served only through the API after an access check.
+# An empty value means the default, never the current directory.
+MEDIA_ROOT = env("DJANGO_MEDIA_ROOT", default="").strip() or str(REPO_DIR / "media")
+if not os.path.isabs(MEDIA_ROOT):
+    raise ImproperlyConfigured("DJANGO_MEDIA_ROOT must be an absolute path.")
+REQUIREMENT_FILE_MAX_BYTES = env.int("REQUIREMENT_FILE_MAX_BYTES", default=10 * 1024 * 1024)
+REQUIREMENT_FILE_MAX_PAGES = env.int("REQUIREMENT_FILE_MAX_PAGES", default=500)
+if REQUIREMENT_FILE_MAX_BYTES <= 0 or REQUIREMENT_FILE_MAX_PAGES <= 0:
+    raise ImproperlyConfigured("REQUIREMENT_FILE_MAX_BYTES and REQUIREMENT_FILE_MAX_PAGES must be positive.")
 
 # Session authentication with CSRF protection (docs/ARCHITECTURE.md).
 SESSION_COOKIE_HTTPONLY = True
