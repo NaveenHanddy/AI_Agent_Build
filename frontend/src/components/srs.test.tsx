@@ -24,6 +24,24 @@ describe("SRS document", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /Software Requirements Specification: Shop/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "1. Overview" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download .md" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Download .docx" })).toHaveAttribute("href", "/api/versions/30/export?format=docx");
+    expect(screen.getByRole("link", { name: "Download .pdf" })).toHaveAttribute("href", "/api/versions/30/export?format=pdf");
+    expect(screen.getByText("This version is a draft: Word and PDF exports are marked DRAFT.")).toBeInTheDocument();
+  });
+
+  it("does not show the draft note for an approved version", async () => {
+    fakeApi({
+      "GET /auth/me": USER,
+      "GET /projects/7": project("viewer"),
+      "GET /versions/30": version(),
+      "GET /versions/30/srs": { version_id: 30, number: 1, status: "approved", markdown: "# SRS\n" },
+    });
+    const { user } = renderApp("/versions/30");
+
+    await user.click(await screen.findByRole("tab", { name: "SRS document" }));
+
+    expect(await screen.findByRole("link", { name: "Download .pdf" })).toBeInTheDocument();
+    expect(screen.queryByText(/exports are marked DRAFT/)).toBeNull();
   });
 
   it("never renders raw HTML or script URLs from the document", async () => {

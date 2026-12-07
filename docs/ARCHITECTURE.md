@@ -84,7 +84,8 @@ React UI -> API -> workflows (orchestrator) -> Celery -> agent registry -> requi
   - `designs`: design versions, editing, approval, the SQL generator, staleness
   - `context`: project context
 - **New agent packages:** `agents/architecture_agent`, `agents/database_agent`, and `agents/evals` (eval cases and scoring).
-- **File input (built):** `requirements/files.py` (type detection and extraction), `services.upload_requirement_file`, the `requirement_files` table, and `config.middleware.UploadSizeMiddleware`. Extraction runs in the upload request, not in Celery: files are at most 10 MB and 500 pages. Exports are `requirements/export.py`.
+- **File input (built):** `requirements/files.py` (type detection and extraction), `services.upload_requirement_file`, the `requirement_files` table, and `config.middleware.UploadSizeMiddleware`. Extraction runs in the upload request, not in Celery: files are at most 10 MB and 500 pages.
+- **SRS export (built):** `requirements/export.py`, served by `GET /versions/{id}/export`. Built in the request (no Celery): an SRS is small.
 
 ### Orchestrator (task 19)
 - A workflow template is a list of tasks with dependencies, defined in code. Template `design`:
@@ -121,4 +122,4 @@ React UI -> API -> workflows (orchestrator) -> Celery -> agent registry -> requi
 ### Files and exports (tasks 16 and 17)
 - **Storage:** uploads go to `DJANGO_MEDIA_ROOT` (default `<repo>/media/`, ignored by git). It's outside the web root, nginx doesn't serve it, and files are downloaded only through the API after a project access check.
 - **Extraction:** text is extracted with `pypdf` (PDF) and `python-docx` (DOCX), or decoded as UTF-8 (Markdown, text). The type is detected from the file's bytes. Nothing in a file is executed, and its text is untrusted data.
-- **Exports:** DOCX is built with `python-docx`. PDF is built with WeasyPrint from HTML made from the SRS with escaping, using no remote resources.
+- **Exports:** the SRS markdown (frozen for approved versions, rendered now for drafts) is read by a small parser for the subset `requirements/srs.py` writes: headings, bullets, numbered items, paragraphs, bold and italic. Everything else stays literal text. DOCX is built from it with `python-docx`. PDF is built with WeasyPrint from HTML in which every text run is escaped again, with inline CSS, no base URL and a URL fetcher that refuses every URL.

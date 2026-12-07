@@ -17,6 +17,7 @@ Stage 1 endpoints are built. Stage 2 endpoints (end of this file) are planned; e
 | GET, PATCH /versions/{id} | Read, edit a draft |
 | POST /versions/{id}/approve | Approve |
 | GET /versions/{id}/srs | SRS markdown |
+| GET /versions/{id}/export?format=docx\|pdf | SRS as Word or PDF |
 | GET /projects/{id}/usage | Token usage and run history |
 
 Errors: {"error": {"code": "...", "message": "..."}}. Return 404 for projects the user cannot access.
@@ -87,6 +88,7 @@ Requirement text is stored exactly as sent and never edited. Versions are create
 | PATCH /versions/{id} | editor | `{content, items, updated_at?}`: the full version. Existing items keep their `code`; items without one are new and get the next code. | 200 the same draft, changed in place; 201 a new draft when the version was approved | 403, 404, 409 (archived project, or `updated_at` no longer matches), 422 (invalid data, with the problems in the message) |
 | POST /versions/{id}/approve | owner | `{comment?}` | 200 the approved version | 403, 404, 409 (already approved, archived project), 422 (no active items, or active non-functional items without a metric and target: the message names their codes) |
 | GET /versions/{id}/srs | viewer | none | 200 `{version_id, number, status, markdown}` | 404 |
+| GET /versions/{id}/export?format=docx\|pdf | viewer | none | 200 the SRS as an attachment `<project>-SRS-v<n>.docx\|pdf` (`-draft` added for drafts), with `no-store` and a sandboxing Content-Security-Policy. An approved version exports its frozen SRS; a draft is rendered now and marked DRAFT (DOCX: page header and banner; PDF: diagonal watermark and banner). Built on request, never stored; audited as `version.exported` | 404, 422 (missing or unknown `format`) |
 
 - Items left out of an edit are kept with status `removed` (for an approved base, only its active items), so their codes are never reused.
 - An approved version is read-only; editing it creates a new draft with `based_on_id` set to it.
@@ -120,7 +122,6 @@ Same rules as Stage 1: session and CSRF, the error shape, 404 for projects the u
 
 | Endpoint | Role | Task | Purpose |
 |---|---|---|---|
-| GET /versions/{id}/export?format=docx\|pdf | viewer | 17 | The SRS as a document. A draft's export is watermarked. |
 | GET, POST /projects/{id}/context | viewer, editor | 18 | List and add context entries (standards, technology) |
 | PATCH, DELETE /context/{id} | editor | 18 | Change, deactivate |
 | POST /projects/{id}/workflows | editor | 19 | `{template: "design", requirement_version_id}` returns 202 with the workflow run. 409 if one is active or the requirement version isn't the latest approved. |

@@ -31,7 +31,16 @@ export function SrsView({ versionId, projectName }: { versionId: number; project
         <button type="button" className="secondary" onClick={download}>
           Download .md
         </button>
+        <a className="button-link" href={api.srsExportUrl(versionId, "docx")} download>
+          Download .docx
+        </a>
+        <a className="button-link" href={api.srsExportUrl(versionId, "pdf")} download>
+          Download .pdf
+        </a>
       </div>
+      {srs.status !== "approved" && (
+        <p className="muted">This version is a draft: Word and PDF exports are marked DRAFT.</p>
+      )}
       <div className="markdown" data-testid="srs">
         <Markdown skipHtml>{srs.markdown}</Markdown>
       </div>

@@ -16,6 +16,7 @@ textarea { width: 100%; resize: vertical; }
 button { font: inherit; padding: 0.4rem 0.9rem; border-radius: 6px; border: 1px solid #1f883d; background: #1f883d; color: #fff; cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: default; }
 button.secondary { background: #fff; color: #1f2328; border-color: #d0d7de; }
+a.button-link { padding: 0.4rem 0.9rem; border-radius: 6px; border: 1px solid #d0d7de; background: #fff; color: #1f2328; text-decoration: none; }
 .link-button { background: none; border: none; color: #0969da; padding: 0; text-decoration: underline; }
 .topbar { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.5rem; background: #24292f; color: #fff; }
 .topbar a, .topbar .link-button { color: #fff; }

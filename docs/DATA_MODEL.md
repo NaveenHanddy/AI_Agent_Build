@@ -44,6 +44,7 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 | analysis.succeeded | none (worker) | `run_id`, `step`, `version_id` |
 | analysis.failed, analysis.interrupted | none (worker) | `run_id`, `step` (the readable error stays on the run) |
 | version.edited, version.approved | actor | `version_id`, `number` |
+| version.exported | actor | `version_id`, `number`, `format` (docx or pdf), `draft` |
 | version.draft_created | actor | `version_id`, `number`, `based_on_number` (an edit of an approved version) |
 
 ## Stage 2 tables (planned)

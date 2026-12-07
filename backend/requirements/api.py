@@ -3,7 +3,8 @@ projects.access / requirements.access: 404 for non-members, 403 for a role too l
 import logging
 
 from django.db.models import Count, Q
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
+from django.utils.http import content_disposition_header
 from ninja import Router, Status
 from ninja.errors import HttpError
 
@@ -23,7 +24,7 @@ from requirements.api_schemas import (
     VersionSummaryOut,
 )
 from requirements.files import TEXT, FileRejected
-from requirements.models import RequirementFile, RequirementVersion, SrsDocument
+from requirements.models import RequirementFile, RequirementVersion
 from requirements.services import (
     RequirementError,
     approve_version,
@@ -34,7 +35,7 @@ from requirements.services import (
     submit_requirement,
     upload_requirement_file,
 )
-from requirements.srs import build_srs
+from requirements import export
 
 router = Router(tags=["requirements"])
 logger = logging.getLogger(__name__)
@@ -216,8 +217,27 @@ def approve(request, version_id: int, data: ApproveIn):
 def get_srs(request, version_id: int):
     """SRS markdown: the stored document for an approved version, a fresh render for a draft."""
     version = get_version_for_user(request.auth, version_id)
-    stored = SrsDocument.objects.filter(version=version).first()
-    markdown = stored.markdown if stored else build_srs(version)
+    markdown = export.srs_markdown(version)
     return Status(
         200, {"version_id": version.id, "number": version.number, "status": version.status, "markdown": markdown}
     )
+
+
+@router.get("/versions/{int:version_id}/export", response={200: None, **ERRORS})
+def export_srs(request, version_id: int, format: str):
+    """The SRS as a DOCX or PDF attachment: the frozen SRS of an approved version, or a
+    watermarked render of a draft. Built on request and not stored."""
+    version = get_version_for_user(request.auth, version_id)
+    if format not in export.FORMATS:
+        raise HttpError(422, "Choose an export format: docx or pdf.")
+    data = export.BUILDERS[format](version)
+    draft = export.is_draft(version)
+    record(
+        "version.exported", user=request.auth, project=version.project,
+        version_id=version.id, number=version.number, format=format, draft=draft,
+    )
+    response = HttpResponse(data, content_type=export.FORMATS[format])
+    response["Content-Disposition"] = content_disposition_header(True, export.filename(version, format))
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response["Cache-Control"] = "private, no-store"
+    return response

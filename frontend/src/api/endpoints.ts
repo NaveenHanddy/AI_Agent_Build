@@ -56,6 +56,7 @@ export const api = {
   },
   listRequirementFiles: (projectId: number) => request<RequirementFile[]>("GET", `/projects/${projectId}/requirement-files`),
   requirementFileUrl: (id: number) => `/api/requirement-files/${id}/download`,
+  srsExportUrl: (versionId: number, format: "docx" | "pdf") => `/api/versions/${versionId}/export?format=${format}`,
   startAnalysis: (projectId: number, answers: { question_id: string; answer: string }[] = []) =>
     request<Analysis>("POST", `/projects/${projectId}/analyses`, { answers }),
   getAnalysis: (id: number) => request<Analysis>("GET", `/analyses/${id}`),

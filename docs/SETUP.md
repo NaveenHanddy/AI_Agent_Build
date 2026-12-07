@@ -10,6 +10,8 @@ The guide has two paths:
 ```bash
 sudo apt update
 sudo apt install -y git python3 python3-venv python3-dev postgresql redis-server
+# For PDF export (WeasyPrint): Pango and HarfBuzz
+sudo apt install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0
 sudo systemctl enable --now postgresql redis-server
 ```
 **Node.js 22.22.2 or later** (for the frontend). Ubuntu's own package is too old, so use nvm:
