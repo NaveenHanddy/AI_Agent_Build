@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
 import type { Project } from "../api/types";
-import { ErrorMessage } from "./common";
+import { FormError } from "./common";
 
 export function ProjectSettings({ project, onSaved }: { project: Project; onSaved: (project: Project) => void }) {
   const canEdit = project.role !== "viewer" && project.status === "active";
@@ -33,7 +33,14 @@ export function ProjectSettings({ project, onSaved }: { project: Project; onSave
     <section className="card">
       <h2>Settings</h2>
       {canEdit ? (
-        <form onSubmit={save} className="form">
+        <form
+          onSubmit={save}
+          onInput={() => {
+            setError(null);
+            setMessage(null);
+          }}
+          className="form"
+        >
           <label>
             Name
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
@@ -62,7 +69,7 @@ export function ProjectSettings({ project, onSaved }: { project: Project; onSave
           )}
         </div>
       )}
-      <ErrorMessage message={error} />
+      <FormError message={error} />
       {message && <p className="success">{message}</p>}
     </section>
   );

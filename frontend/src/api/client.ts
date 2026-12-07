@@ -64,23 +64,33 @@ export async function send<T>(method: Method, path: string, body?: unknown): Pro
   if (response.status === 204) return { status: 204, data: undefined as T };
 
   let data: unknown = null;
+  let isJson = true;
   try {
     data = await response.json();
   } catch {
-    data = null;
+    isJson = false;
   }
 
+  const error = (data as { error?: { code?: string; message?: string } } | null)?.error;
   if (!response.ok) {
-    const error = (data as { error?: { code?: string; message?: string } } | null)?.error;
     if (response.status === 401 && !path.startsWith("/auth/")) unauthorizedHandler?.();
-    throw new ApiError(
-      response.status,
-      error?.code ?? "error",
-      error?.message ??
-        (response.status === 413 ? "The file is too large." : `The request failed (HTTP ${response.status}).`),
-    );
+    if (error?.message) throw new ApiError(response.status, error.code ?? "error", error.message);
+    if (response.status === 413) throw new ApiError(413, "too_large", "The file is too large.");
+    throw unexpected(response.status);
   }
+  // Every API answer is JSON. Anything else (an HTML page, a redirect to a login form) comes
+  // from some other program, such as another app holding the API's port.
+  if (!isJson) throw unexpected(response.status);
   return { status: response.status, data: data as T };
+}
+
+/** A response that isn't the platform API's: the frontend is talking to the wrong program, or the API is down. */
+function unexpected(status: number): ApiError {
+  return new ApiError(
+    status,
+    "unexpected_response",
+    `The API server didn't answer as expected (HTTP ${status}). See Troubleshooting in docs/SETUP.md.`,
+  );
 }
 
 export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {

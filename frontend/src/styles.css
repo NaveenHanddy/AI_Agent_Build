@@ -35,6 +35,10 @@ a.button-link { padding: 0.4rem 0.9rem; border-radius: 6px; border: 1px solid #d
 .label { font-weight: 600; margin: 0.6rem 0 0.2rem; }
 .pre-line { white-space: pre-line; }
 .error { color: #cf222e; }
+.form-error { min-height: 1.5em; }
+.form-error .error { margin: 0; }
+/* Room for a two-line message, so the login box never changes size. */
+.auth-page .form-error { min-height: 3em; }
 .success { color: #1a7f37; }
 .notice { background: #fff8c5; border: 1px solid #d4a72c; border-radius: 6px; padding: 0.5rem 0.8rem; }
 .tabs { display: flex; gap: 0.3rem; border-bottom: 1px solid #d0d7de; margin: 1rem 0 0; }

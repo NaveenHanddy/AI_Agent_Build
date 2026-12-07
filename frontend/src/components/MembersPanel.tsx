@@ -4,7 +4,7 @@ import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
 import type { Project, Role } from "../api/types";
 import { useLoad } from "../hooks/useLoad";
-import { ErrorMessage, Loading } from "./common";
+import { FormError, Loading } from "./common";
 
 export function MembersPanel({ project }: { project: Project }) {
   const isOwner = project.role === "owner";
@@ -35,7 +35,7 @@ export function MembersPanel({ project }: { project: Project }) {
   return (
     <section className="card">
       <h2>Members</h2>
-      <ErrorMessage message={error ?? actionError} />
+      <FormError message={error ?? actionError} />
       <table>
         <thead>
           <tr>
@@ -76,7 +76,7 @@ export function MembersPanel({ project }: { project: Project }) {
         </tbody>
       </table>
       {isOwner && (
-        <form onSubmit={add} className="row form-inline">
+        <form onSubmit={add} onInput={() => setActionError(null)} className="row form-inline">
           <label className="inline">
             Username <input value={username} onChange={(e) => setUsername(e.target.value)} required />
           </label>

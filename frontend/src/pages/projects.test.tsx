@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { Role } from "../api/types";
-import { fakeApi, project, USER } from "../test/fakeApi";
+import { apiError, fakeApi, project, USER } from "../test/fakeApi";
 import { renderApp } from "../test/render";
 
 const EMPTY_USAGE = { totals: { runs: 0, model_calls: 0, input_tokens: 0, output_tokens: 0, duration_ms: 0 }, runs: [] };
@@ -52,6 +52,22 @@ describe("projects", () => {
 
     expect(await screen.findByRole("heading", { name: "Shop" })).toBeInTheDocument();
     expect(api.find("POST", "/projects")[0].body).toEqual({ name: "Shop", description: "A made-up shop" });
+  });
+
+  it("clears a create error when the name is edited", async () => {
+    fakeApi({
+      ...projectRoutes("owner"),
+      "GET /projects?status=active": [],
+      "POST /projects": () => apiError(422, "validation_error", "Name must not be blank."),
+    });
+    const { user } = renderApp("/projects");
+    await user.type(await screen.findByLabelText("Name"), " ");
+    await user.click(screen.getByRole("button", { name: "Create project" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Name must not be blank.");
+
+    await user.type(screen.getByLabelText("Name"), "Shop");
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows a viewer no editing controls", async () => {

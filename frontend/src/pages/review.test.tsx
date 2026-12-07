@@ -113,6 +113,20 @@ describe("reviewing a version", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("needs at least one acceptance criterion");
   });
 
+  it("clears a save error once the editor changes something", async () => {
+    fakeApi(routes("editor", {
+      "PATCH /versions/30": () => apiError(409, "conflict", "This version was changed by someone else. Reload it and try again."),
+    }));
+    const { user } = renderApp("/versions/30");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByRole("alert");
+
+    await user.type(screen.getByLabelText("Overview"), "!");
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("lets the owner approve a draft with a comment", async () => {
     const approved = version({ status: "approved", approval: { user: { id: 1, username: "olivia" }, decision: "approved", comment: "Looks right.", created_at: "2026-12-03T12:00:00Z" } });
     const api = fakeApi(routes("owner", { "POST /versions/30/approve": approved }));

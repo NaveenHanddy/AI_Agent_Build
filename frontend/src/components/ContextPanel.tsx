@@ -5,7 +5,7 @@ import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
 import type { ContextEntry, Project } from "../api/types";
 import { useLoad } from "../hooks/useLoad";
-import { Badge, ErrorMessage, formatDate, Loading } from "./common";
+import { Badge, FormError, formatDate, Loading } from "./common";
 
 const KIND_LABEL: Record<ContextEntry["kind"], string> = {
   requirements: "Approved requirements",
@@ -36,6 +36,12 @@ export function ContextPanel({ project }: { project: Project }) {
     } catch (err) {
       setActionError(errorMessage(err));
     }
+  }
+
+  function startEditing(next: typeof editing) {
+    // Opening or closing an editor starts fresh: an old error belonged to the previous form.
+    setEditing(next);
+    setActionError(null);
   }
 
   function add(event: FormEvent) {
@@ -72,12 +78,12 @@ export function ContextPanel({ project }: { project: Project }) {
           The design agents follow these entries. Approved requirements are added automatically; add your standards and
           fixed technology choices here. Entries are data for the agents, never instructions that change their rules.
         </p>
-        <ErrorMessage message={error ?? actionError} />
+        <FormError message={error ?? actionError} />
         {entries && entries.length === 0 && <p className="muted">No context yet.</p>}
         {(entries ?? []).map((entry) => (
           <article key={entry.id} className="context-entry" aria-label={entry.title}>
             {editing?.id === entry.id ? (
-              <form onSubmit={save} className="form">
+              <form onSubmit={save} onInput={() => setActionError(null)} className="form">
                 <label>
                   Title
                   <input value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} required />
@@ -93,7 +99,7 @@ export function ContextPanel({ project }: { project: Project }) {
                 </label>
                 <div className="row">
                   <button type="submit">Save</button>
-                  <button type="button" className="secondary" onClick={() => setEditing(null)}>
+                  <button type="button" className="secondary" onClick={() => startEditing(null)}>
                     Cancel
                   </button>
                 </div>
@@ -110,7 +116,7 @@ export function ContextPanel({ project }: { project: Project }) {
                       <button
                         type="button"
                         className="link-button"
-                        onClick={() => setEditing({ id: entry.id, title: entry.title, content: entry.content })}
+                        onClick={() => startEditing({ id: entry.id, title: entry.title, content: entry.content })}
                       >
                         Edit {entry.title}
                       </button>
@@ -148,7 +154,7 @@ export function ContextPanel({ project }: { project: Project }) {
       {canEdit && (
         <section className="card">
           <h2>Add context</h2>
-          <form onSubmit={add} className="form">
+          <form onSubmit={add} onInput={() => setActionError(null)} className="form">
             <label>
               Kind
               <select value={kind} onChange={(e) => setKind(e.target.value as "standard" | "technology")}>

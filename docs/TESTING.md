@@ -22,6 +22,11 @@ Register, create project, submit text, review draft, edit, approve, view SRS.
 ## Frontend
 Vitest and Testing Library, with `fetch` replaced by a fake API (`frontend/src/test/fakeApi.ts`). Run with `cd frontend && npm test`.
 
+**Every form or panel that shows an error follows these rules, each with a test:**
+- **Placement:** the error goes in `FormError` (`components/common.tsx`), whose space is always kept, so a message appearing never moves the fields or buttons. In a row of buttons it comes after them. `ErrorMessage` is only for an error that replaces the whole view, such as a page that failed to load.
+- **Clearing:** editing any field clears the error, because it described the values that were sent. Put `onInput` on the form or section. Switching tab or mode, or opening or closing an editor, clears it too.
+- **Wording:** messages are readable sentences, never a bare HTTP code. A reply that isn't the API's JSON is reported as "The API server didn't answer as expected", which points to Troubleshooting in SETUP.md.
+
 ## Agent evaluations (AR-01)
 Rerun them after **every prompt or model change**, and compare with the previous run before merging the change.
 

@@ -211,6 +211,7 @@ Restarting the worker waits for a running analysis to finish, up to its time lim
 | pytest: "permission denied to create database" | Run `ALTER USER ai_platform CREATEDB;` as `postgres`. |
 | pytest fails at startup with an anyio or DeprecationWarning error | You're using a different Python environment. Run `source .venv/bin/activate`. |
 | The frontend shows "Could not reach the server" | Start `runserver` (local), or check `ai-platform-web` (server). |
+| The frontend shows "The API server didn't answer as expected (HTTP 404)" or another code | Another program is answering on the API's port. Check with `ss -ltnp \| grep 8000` and `docker ps`. Then stop that program, or run the API on a free port: `python backend/manage.py runserver 8010` and `cd frontend && API_TARGET=http://127.0.0.1:8010 npm run dev`. |
 
 ## Adding a model provider or an agent later
 - **Providers:** OpenAI-compatible platforms need only `.env` settings (above). A platform with its own API implements `ai_models.providers.base.ModelProvider`, gets a `kind` in `settings.MODEL_PROVIDERS` and is built in `ai_models.registry.default_providers()`. A future Ollama provider plugs in the same way (Stage 5).

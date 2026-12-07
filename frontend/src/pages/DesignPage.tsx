@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
 import type { Design, Project } from "../api/types";
-import { Badge, ErrorMessage, formatDate, Loading, STATUS_TONE } from "../components/common";
+import { Badge, ErrorMessage, FormError, formatDate, Loading, STATUS_TONE } from "../components/common";
 import { ArchitectureView, DatabaseView } from "../components/DesignContent";
 import { useLoad } from "../hooks/useLoad";
 
@@ -148,7 +148,7 @@ function DesignEditor({ design, onSaved, onCancel }: { design: Design; onSaved: 
   }
 
   return (
-    <section className="card form">
+    <section className="card form" onInput={() => setError(null)}>
       <h2>Edit design</h2>
       <p className="muted">
         {design.status === "approved"
@@ -159,7 +159,7 @@ function DesignEditor({ design, onSaved, onCancel }: { design: Design; onSaved: 
         Design (JSON)
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={30} spellCheck={false} className="code" />
       </label>
-      <ErrorMessage message={error} />
+      <FormError message={error} />
       <div className="row">
         <button type="button" onClick={() => void save()} disabled={busy}>
           Save
@@ -191,7 +191,7 @@ function DecidePanel({ design, project, onDecided }: { design: Design; project: 
   }
 
   return (
-    <section className="card form">
+    <section className="card form" onInput={() => setError(null)}>
       <h2>Approve or reject</h2>
       <p className="muted">
         Approval makes version {design.number} read-only and lets a waiting workflow continue. Rejection stops the workflow;
@@ -206,7 +206,7 @@ function DecidePanel({ design, project, onDecided }: { design: Design; project: 
         Comment (optional)
         <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} maxLength={5000} />
       </label>
-      <ErrorMessage message={error} />
+      <FormError message={error} />
       <div className="row">
         <button type="button" onClick={() => void decide(true)} disabled={busy || !design.can_approve}>
           Approve version {design.number}

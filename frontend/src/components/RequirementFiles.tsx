@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
 import type { Project, RequirementFile } from "../api/types";
-import { ErrorMessage, formatDate } from "./common";
+import { FormError, formatDate } from "./common";
 
 const TYPE_NAMES: Record<string, string> = {
   "application/pdf": "PDF",
@@ -58,7 +58,7 @@ export function RequirementFiles({ project, canEdit }: { project: Project; canEd
     <section className="card">
       <h2>Requirement files</h2>
       {canEdit && (
-        <form onSubmit={submit} className="form">
+        <form onSubmit={submit} onInput={() => setError(null)} className="form">
           <p className="muted">
             Upload a PDF, Word (DOCX), Markdown or text file of up to 10 MB, such as an existing SRS. Its text is saved
             as requirement text and analysed like pasted text. Scanned PDFs (images) can&apos;t be read.
@@ -80,7 +80,7 @@ export function RequirementFiles({ project, canEdit }: { project: Project; canEd
         </form>
       )}
       {saved && <p className="success">{saved}</p>}
-      <ErrorMessage message={error} />
+      <FormError message={error} />
       {files.length === 0 ? (
         <p className="muted">No files uploaded yet.</p>
       ) : (

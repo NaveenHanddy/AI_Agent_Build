@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
 import { ACTIVE_WORKFLOW, type DesignSummary, type Project, type Workflow, type WorkflowTask } from "../api/types";
-import { Badge, ErrorMessage, formatDate, Loading, STATUS_TONE } from "./common";
+import { Badge, ErrorMessage, FormError, formatDate, Loading, STATUS_TONE } from "./common";
 import { useLoad } from "../hooks/useLoad";
 import { usePolling } from "../hooks/usePolling";
 
@@ -95,7 +95,7 @@ export function DesignPanel({ project }: { project: Project }) {
           )}
         </section>
       )}
-      <ErrorMessage message={actionError} />
+      <FormError message={actionError} />
       {latest && <WorkflowProgress workflow={latest} canEdit={canEdit} busy={busy} act={act} />}
       <DesignList title="Architecture" designs={data.designs.filter((d) => d.kind === "architecture")} />
       <DesignList title="Database" designs={data.designs.filter((d) => d.kind === "database")} />

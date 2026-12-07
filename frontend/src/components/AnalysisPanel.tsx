@@ -5,7 +5,7 @@ import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
 import { ACTIVE_RUN, RESUMABLE_RUN, type Analysis, type Project, type Version } from "../api/types";
 import { usePolling } from "../hooks/usePolling";
-import { Badge, ErrorMessage, formatDate, STATUS_TONE } from "./common";
+import { Badge, FormError, formatDate, STATUS_TONE } from "./common";
 import { RequirementFiles } from "./RequirementFiles";
 
 const POLL_MS = 2000;
@@ -99,7 +99,7 @@ export function AnalysisPanel({ project }: { project: Project }) {
   return (
     <>
       {canEdit && (
-        <section className="card">
+        <section className="card" onInput={() => setError(null)}>
           <h2>Requirement text</h2>
           <p className="muted">
             Describe the software in plain language. Do not paste real secrets or personal data: obvious ones are
@@ -132,7 +132,7 @@ export function AnalysisPanel({ project }: { project: Project }) {
             </button>
           )}
         </div>
-        <ErrorMessage message={error} />
+        <FormError message={error} />
         {run ? (
           <div aria-live="polite">
             <p>
@@ -183,7 +183,7 @@ export function AnalysisPanel({ project }: { project: Project }) {
       </section>
 
       {questions.length > 0 && (
-        <section className="card">
+        <section className="card" onInput={() => setError(null)}>
           <h2>Clarification questions (version {latest?.number})</h2>
           <p className="muted">Answer what you can, then analyse again to get an improved draft.</p>
           {questions.map((q) => (

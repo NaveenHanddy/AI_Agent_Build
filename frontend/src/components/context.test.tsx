@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ContextEntry } from "../api/types";
-import { fakeApi, project, USER } from "../test/fakeApi";
+import { apiError, fakeApi, project, USER } from "../test/fakeApi";
 import { renderApp } from "../test/render";
 
 function entry(overrides: Partial<ContextEntry> = {}): ContextEntry {
@@ -65,6 +65,30 @@ describe("project context", () => {
     await user.click(screen.getByRole("button", { name: "Deactivate Backend" }));
     expect(await screen.findByRole("article", { name: "Approved requirements v1" })).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "Backend" })).toBeNull();
+  });
+
+  it("clears an error when the editor is closed or a field is edited", async () => {
+    fakeApi({
+      "GET /auth/me": USER,
+      "GET /projects/7": project("editor"),
+      "GET /projects/7/context": [entry()],
+      "PATCH /context/1": () => apiError(422, "validation_error", "Title must not be blank."),
+      "POST /projects/7/context": () => apiError(422, "validation_error", "Content is too long."),
+    });
+    const { user } = renderApp("/projects/7?tab=context");
+
+    await user.click(await screen.findByRole("button", { name: "Edit Naming" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Title must not be blank.");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Title"), "Backend");
+    await user.type(screen.getByLabelText("Content"), "Django.");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Content is too long.");
+    await user.type(screen.getByLabelText("Content"), "!");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("is read-only for viewers and shows entry text as plain text", async () => {

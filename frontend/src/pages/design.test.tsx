@@ -321,6 +321,9 @@ describe("design page", () => {
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("components: Web app traces to FR-099, which is not a requirement.")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Design (JSON)"), " ");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows a database design with its tables, ER diagram and SQL download", async () => {

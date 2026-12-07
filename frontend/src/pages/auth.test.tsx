@@ -84,6 +84,81 @@ describe("login and register", () => {
     });
   });
 
+  it("clears the error as soon as a field is edited", async () => {
+    fakeApi({
+      ...loggedOut,
+      "POST /auth/login": () => apiError(401, "invalid_credentials", "Invalid login or password."),
+    });
+    const { user } = renderApp("/login");
+    await user.type(await screen.findByLabelText("Username or email"), "olivia");
+    await user.type(screen.getByLabelText("Password"), "wrong");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    await screen.findByRole("alert");
+
+    await user.type(screen.getByLabelText("Password"), "x");
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not carry an error from one tab to the other", async () => {
+    fakeApi({
+      ...loggedOut,
+      "POST /auth/login": () => apiError(401, "invalid_credentials", "Invalid login or password."),
+      "POST /auth/register": () => apiError(422, "validation_error", "This password is too common."),
+    });
+    const { user } = renderApp("/login");
+    await user.type(await screen.findByLabelText("Username or email"), "olivia");
+    await user.type(screen.getByLabelText("Password"), "wrong");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    await screen.findByRole("alert");
+
+    await user.click(screen.getByRole("tab", { name: "Register" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Username"), "bob");
+    await user.type(screen.getByLabelText("Email"), "bob@example.com");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await screen.findByRole("alert");
+
+    await user.click(screen.getByRole("tab", { name: "Log in" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the error's space whether or not there is an error, so the form doesn't move", async () => {
+    fakeApi({
+      ...loggedOut,
+      "POST /auth/login": () => apiError(401, "invalid_credentials", "Invalid login or password."),
+    });
+    const { user } = renderApp("/login");
+    const button = await screen.findByRole("button", { name: "Log in" });
+    const slot = button.previousElementSibling!;
+    expect(slot).toHaveClass("form-error");
+    expect(slot).toBeEmptyDOMElement();
+
+    await user.type(screen.getByLabelText("Username or email"), "olivia");
+    await user.type(screen.getByLabelText("Password"), "wrong");
+    await user.click(button);
+
+    expect(await screen.findByRole("alert")).toBe(slot.firstElementChild);
+    expect(button.previousElementSibling).toBe(slot);
+  });
+
+  it("says the API server isn't answering when another program replies", async () => {
+    // What a different app on the API's port gives back: a 404 that isn't the API's JSON.
+    fakeApi({ ...loggedOut, "POST /auth/register": () => ({ status: 404 }) });
+    const { user } = renderApp("/login");
+
+    await user.click(await screen.findByRole("tab", { name: "Register" }));
+    await user.type(screen.getByLabelText("Username"), "bob");
+    await user.type(screen.getByLabelText("Email"), "bob@example.com");
+    await user.type(screen.getByLabelText("Password"), "a-long-pass-1");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The API server didn't answer as expected (HTTP 404).");
+    expect(alert).toHaveTextContent("docs/SETUP.md");
+  });
+
   it("keeps an existing session after a reload", async () => {
     fakeApi({ "GET /auth/me": USER, "GET /projects?status=active": [project()] });
 

@@ -9,6 +9,23 @@ export function ErrorMessage({ message }: { message: string | null | undefined }
   );
 }
 
+/**
+ * The error line of a form or panel. Its space is always kept, so a message appearing or
+ * going away doesn't move the fields and buttons around it. Use ErrorMessage only where the
+ * error replaces the whole view (a page that failed to load).
+ */
+export function FormError({ message }: { message: string | null | undefined }) {
+  return (
+    <div className="form-error">
+      {message && (
+        <p className="error" role="alert">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Loading() {
   return <p className="muted">Loading…</p>;
 }

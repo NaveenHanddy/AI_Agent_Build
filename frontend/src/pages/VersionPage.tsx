@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
 import type { Project, Version } from "../api/types";
-import { Badge, ErrorMessage, formatDate, Loading, STATUS_TONE } from "../components/common";
+import { Badge, ErrorMessage, FormError, formatDate, Loading, STATUS_TONE } from "../components/common";
 import { ItemList } from "../components/ItemList";
 import { needsTarget } from "../components/items";
 import { SrsView } from "../components/SrsView";
@@ -182,7 +182,7 @@ function ApprovePanel({ version, project, onApproved }: { version: Version; proj
   }
 
   return (
-    <section className="card form">
+    <section className="card form" onInput={() => setError(null)}>
       <h2>Approve this version</h2>
       <p className="muted">Approval makes version {version.number} read-only and saves its SRS document.</p>
       {missing.length > 0 && (
@@ -194,7 +194,7 @@ function ApprovePanel({ version, project, onApproved }: { version: Version; proj
         Comment (optional)
         <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} maxLength={5000} />
       </label>
-      <ErrorMessage message={error} />
+      <FormError message={error} />
       <button type="button" onClick={() => void approve()} disabled={busy || missing.length > 0}>
         Approve version {version.number}
       </button>

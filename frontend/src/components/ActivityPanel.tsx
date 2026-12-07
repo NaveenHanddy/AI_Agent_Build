@@ -4,7 +4,7 @@ import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
 import type { AuditEntry } from "../api/types";
 import { useLoad } from "../hooks/useLoad";
-import { ErrorMessage, formatDate, Loading } from "./common";
+import { ErrorMessage, FormError, formatDate, Loading } from "./common";
 
 const ACTION_TEXT: Record<string, string> = {
   "project.created": "created the project",
@@ -104,7 +104,7 @@ export function ActivityPanel({ projectId }: { projectId: number }) {
       ) : (
         <p className="muted">No activity yet.</p>
       )}
-      <ErrorMessage message={moreError} />
+      <FormError message={moreError} />
       {nextBefore && (
         <button type="button" className="secondary" onClick={() => void loadMore()}>
           Show older

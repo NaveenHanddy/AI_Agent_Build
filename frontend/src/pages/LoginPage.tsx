@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate } from "react-router";
 
 import { errorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { ErrorMessage, Loading } from "../components/common";
+import { FormError, Loading } from "../components/common";
 
 export function LoginPage() {
   const { user, loading, login, register } = useAuth();
@@ -20,6 +20,12 @@ export function LoginPage() {
   if (loading) return <Loading />;
   const from = (location.state as { from?: string } | null)?.from ?? "/projects";
   if (user) return <Navigate to={from} replace />;
+
+  function switchTo(next: "login" | "register") {
+    // An error belongs to the form it came from: don't carry it to the other one.
+    setMode(next);
+    setError(null);
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -40,14 +46,15 @@ export function LoginPage() {
     <main className="auth-page">
       <h1>AI Software Development Platform</h1>
       <div className="tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={mode === "login"} onClick={() => setMode("login")}>
+        <button type="button" role="tab" aria-selected={mode === "login"} onClick={() => switchTo("login")}>
           Log in
         </button>
-        <button type="button" role="tab" aria-selected={mode === "register"} onClick={() => setMode("register")}>
+        <button type="button" role="tab" aria-selected={mode === "register"} onClick={() => switchTo("register")}>
           Register
         </button>
       </div>
-      <form onSubmit={submit} className="card form">
+      {/* Editing any field clears the last error: it described the values that were sent. */}
+      <form onSubmit={submit} onInput={() => setError(null)} className="card form">
         {mode === "login" ? (
           <label>
             Username or email
@@ -75,7 +82,7 @@ export function LoginPage() {
             required
           />
         </label>
-        <ErrorMessage message={error} />
+        <FormError message={error} />
         <button type="submit" disabled={busy}>
           {mode === "login" ? "Log in" : "Create account"}
         </button>

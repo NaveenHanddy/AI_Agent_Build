@@ -47,6 +47,31 @@ describe("API client", () => {
     setUnauthorizedHandler(null);
   });
 
+  it("names a reply that isn't the API's as an unexpected answer, not a bare HTTP code", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>Not Found</html>", { status: 404, headers: { "Content-Type": "text/html" } })));
+
+    const error = await request("GET", "/projects").catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ status: 404, code: "unexpected_response" });
+    expect((error as Error).message).toBe("The API server didn't answer as expected (HTTP 404). See Troubleshooting in docs/SETUP.md.");
+  });
+
+  it("refuses a successful reply that isn't JSON, such as another app's login page", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>Sign in</html>", { status: 200, headers: { "Content-Type": "text/html" } })));
+
+    const error = await request("GET", "/auth/me").catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ status: 200, code: "unexpected_response" });
+  });
+
+  it("still says a file is too large when nginx refuses it without JSON", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>413</html>", { status: 413 })));
+
+    const error = await request("GET", "/projects").catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ status: 413, message: "The file is too large." });
+  });
+
   it("gives a readable message when the server cannot be reached", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
 

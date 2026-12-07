@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 
 import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
-import { Badge, ErrorMessage, formatDate, Loading, STATUS_TONE } from "../components/common";
+import { Badge, ErrorMessage, FormError, formatDate, Loading, STATUS_TONE } from "../components/common";
 import { useLoad } from "../hooks/useLoad";
 
 type Filter = "active" | "archived" | "all";
@@ -85,7 +85,7 @@ export function ProjectsPage() {
 
       <section className="card">
         <h2>New project</h2>
-        <form onSubmit={create} className="form">
+        <form onSubmit={create} onInput={() => setCreateError(null)} className="form">
           <label>
             Name
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
@@ -94,7 +94,7 @@ export function ProjectsPage() {
             Description
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} rows={3} />
           </label>
-          <ErrorMessage message={createError} />
+          <FormError message={createError} />
           <button type="submit" disabled={busy}>
             Create project
           </button>

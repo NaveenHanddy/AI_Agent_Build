@@ -3,7 +3,7 @@ import { useState } from "react";
 import { errorMessage } from "../api/client";
 import { api } from "../api/endpoints";
 import type { ItemInput, ItemType, Version } from "../api/types";
-import { ErrorMessage } from "./common";
+import { FormError } from "./common";
 import { TYPE_LABELS, TYPE_NAMES } from "./items";
 
 interface EditableItem extends ItemInput {
@@ -93,7 +93,7 @@ export function VersionEditor({ version, onSaved, onCancel }: Props) {
   }
 
   return (
-    <div className="editor">
+    <div className="editor" onInput={() => setError(null)}>
       {version.status === "approved" && (
         <p className="notice">Version {version.number} is approved and stays unchanged. Saving creates a new draft.</p>
       )}
@@ -214,13 +214,14 @@ export function VersionEditor({ version, onSaved, onCancel }: Props) {
       ))}
 
       <div className="sticky-actions">
-        <ErrorMessage message={error} />
         <button type="button" onClick={() => void save()} disabled={busy}>
           {version.status === "approved" ? "Save as new draft" : "Save changes"}
         </button>
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
           Cancel
         </button>
+        {/* After the buttons, so a message appearing doesn't push them sideways. */}
+        <FormError message={error} />
       </div>
     </div>
   );
