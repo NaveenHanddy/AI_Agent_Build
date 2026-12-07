@@ -14,7 +14,7 @@ Stage 1 endpoints are built. Stage 2 endpoints (end of this file) are planned; e
 | GET, POST /projects/{id}/context; PATCH, DELETE /context/{id} | Project context |
 | POST, GET /projects/{id}/workflows; GET /workflows/{id}; POST /workflows/{id}/cancel, /resume | Design workflows |
 | GET /projects/{id}/approvals | Approval history |
-| GET /projects/{id}/designs; GET, PATCH /designs/{id}; POST /designs/{id}/approve, /reject | Designs |
+| GET /projects/{id}/designs; GET, PATCH /designs/{id}; GET /designs/{id}/sql; POST /designs/{id}/approve, /reject | Designs |
 | GET /analyses/{id} | Status and errors |
 | POST /analyses/{id}/cancel | Cancel |
 | GET /projects/{id}/versions | Version list |
@@ -145,6 +145,7 @@ Gates are decided by approving or rejecting the design version they wait on (tas
 | GET /designs/{id} | viewer | none | 200 design | 404 |
 | PATCH /designs/{id} | editor | `{content, updated_at?}`: the whole content, validated by the kind's schema and code checks (docs/DESIGN_AGENTS.md). Items keep their `id`; new items have an empty id and get the next one | 200 draft changed in place; 201 new draft based on an approved design | 403, 404, 409 (archived, or `updated_at` is stale), 422 (schema or code checks, unknown id; the message lists up to 10 problems) |
 | POST /designs/{id}/approve | owner | `{comment?}` | 200 design (`approved`). Records an approval of the design's kind, writes its decisions and technology stack to the project context (architecture), and releases the workflow gate waiting on it | 403, 404, 409 (archived; already approved; made from an older requirement version or, for a database design, an older architecture; stale sections), 422 (content no longer valid) |
+| GET /designs/{id}/sql | viewer | none | 200 the PostgreSQL DDL script as a `text/plain` attachment `<project>-database-v<n>[-draft].sql`, generated from the validated tables (never run by the platform), with `no-store` and a sandboxing Content-Security-Policy | 404, 422 (not a database design) |
 | POST /designs/{id}/reject | owner | `{comment?}` | 200 design (stays a draft). Records a rejection; a workflow waiting on it is cancelled (resuming it runs the step fresh) | 403, 404, 409 (archived, already approved) |
 
 Design summary: `{"id", "project_id", "kind", "number", "status", "requirement_version_id", "requirement_version_number", "architecture_version_id", "based_on_id", "execution_id", "stale_sections", "created_by", "created_at", "updated_at"}`. Design: the summary plus `content`, `latest_decision` ({user, decision, comment, created_at} or null), `can_approve`, `approve_blocked_reason`, `prompt_version` and `model` (of the run that made it; blank for an edit).
@@ -161,7 +162,6 @@ Same rules as Stage 1: session and CSRF, the error shape, 404 for projects the u
 
 | Endpoint | Role | Task | Purpose |
 |---|---|---|---|
-| GET /designs/{id}/sql | viewer | 21 | The DDL script (database designs only), as an attachment |
 | POST /projects/{id}/workflows with `template: "design_update"` | editor | 22 | Update only the stale sections after a new requirement version is approved |
 
 Evaluation runs (task 14, built) have no HTTP API: they run with `manage.py run_agent_evals` and can be read in the admin.

@@ -128,7 +128,7 @@ def build_graph(spec: DesignAgentSpec, execution: AgentExecution, on_step, befor
             return {"failure": exc.message}
         if not data["requirements"]["items"]:
             return {"failure": "The approved requirement version has no active requirements."}
-        sources = {**sources, **data.get("sources", {}), "requirement_version_id": data["requirements"]["id"]}
+        sources = {**sources, **data.get("sources", {})}
         masked = mask(spec.render(data))
         digest = input_hash(masked.text, spec.prompt_version, execution.model)
         AgentExecution.objects.filter(pk=execution.pk).update(input_hash=digest)

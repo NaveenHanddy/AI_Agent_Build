@@ -27,9 +27,16 @@ def _architecture_design(execution: AgentExecution) -> AgentExecution:
     return run_architecture_design(execution)
 
 
+def _database_design(execution: AgentExecution) -> AgentExecution:
+    from agents.database_agent.agent import run_database_design
+
+    return run_database_design(execution)
+
+
 RUNNERS: dict[str, Runner] = {
     REQUIREMENT_ANALYSIS: _requirement_analysis,
     ARCHITECTURE_DESIGN: _architecture_design,
+    DATABASE_DESIGN: _database_design,
 }
 
 

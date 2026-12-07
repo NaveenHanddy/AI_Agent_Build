@@ -1,8 +1,11 @@
 """Design version endpoints (docs/API.md, tasks 20 and 21). Access goes through projects.access
 and designs.access: 404 for non-members, 403 for a role too low."""
+import re
 from datetime import datetime
 from typing import Literal, Optional
 
+from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 from ninja import Router, Schema, Status
 from ninja.errors import HttpError
 from pydantic import Field
@@ -10,6 +13,7 @@ from pydantic import Field
 from config.schemas import ErrorOut
 from designs.access import get_design_for_user
 from designs.models import DesignVersion
+from designs.sql import build_sql
 from designs.services import DesignError, approve_design, edit_design, latest_decision, reject_design, stale_reason
 from projects.access import Role, get_membership
 from projects.schemas import UserRef
@@ -118,6 +122,22 @@ def patch_design(request, design_id: int, data: DesignEditIn):
     except DesignError as exc:
         _raise(exc)
     return Status(201 if created else 200, _design_out(get_design_for_user(request.auth, saved.id)))
+
+
+@router.get("/designs/{int:design_id}/sql", response={200: None, **ERRORS})
+def design_sql(request, design_id: int):
+    """The PostgreSQL DDL script of a database design, as an attachment. Generated from the
+    validated tables; never run by the platform."""
+    version = get_design_for_user(request.auth, design_id)
+    if version.kind != DesignVersion.Kind.DATABASE:
+        raise HttpError(422, "Only database designs have an SQL script.")
+    name = re.sub(r"[^\w-]+", "_", version.project.name).strip("_") or "project"
+    suffix = "" if version.status == DesignVersion.Status.APPROVED else "-draft"
+    response = HttpResponse(build_sql(version), content_type="text/plain; charset=utf-8")
+    response["Content-Disposition"] = content_disposition_header(True, f"{name}-database-v{version.number}{suffix}.sql")
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @router.post("/designs/{int:design_id}/approve", response={200: DesignOut, **ERRORS})

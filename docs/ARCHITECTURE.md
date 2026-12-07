@@ -109,6 +109,7 @@ React UI -> API -> workflows (orchestrator) -> Celery -> agent registry -> requi
 
 ### Design versions (tasks 20 and 21)
 - Built for task 20: app `backend/designs` (`models.py`, `checks.py` code checks, `ids.py` stable section ids, `services.py` create, edit, approve, reject, `api.py`), `agents/design_agent` (the shared LangGraph runner and prompt helpers: check_input -> reuse_check -> generate -> validate -> save, one retry with the problems) and `agents/architecture_agent` (schema, prompt, spec). The registry runs `architecture_design` with it.
+- Built for task 21: `agents/database_agent` (schema, prompt, spec; it gets the approved architecture in an `<architecture>` block via `context.build_for`), `designs/database_checks.py` (the consistency review) and `designs/sql.py` (the DDL generator, `GET /designs/{id}/sql`).
 - A design agent uses the active model for its purpose (`architecture_design`, `database_design`) and, without one, the `requirement_analysis` model, so one `seed_model_config` is enough; `seed_model_config --purpose architecture_design` sets a separate one.
 - A design agent fails a run with `error_temporary: true` in its state when the model error is temporary, so the orchestrator retries it.
 - They follow the requirement-version lifecycle, in one `design_versions` table with a `kind`. The content is checked against the kind's Pydantic schema and code checks (docs/DESIGN_AGENTS.md) before every save, whether by an agent or an edit.

@@ -33,13 +33,9 @@ class DesignError(Exception):
 def schema_for(kind: str):
     from agents.architecture_agent.schemas import ArchitectureOutput
 
-    schemas = {Kind.ARCHITECTURE: ArchitectureOutput}
-    try:
-        from agents.database_agent.schemas import DatabaseOutput
+    from agents.database_agent.schemas import DatabaseOutput
 
-        schemas[Kind.DATABASE] = DatabaseOutput
-    except ImportError:  # Task 21.
-        pass
+    schemas = {Kind.ARCHITECTURE: ArchitectureOutput, Kind.DATABASE: DatabaseOutput}
     if kind not in schemas:
         raise DesignError(f"Unknown design kind '{kind}'.")
     return schemas[kind]

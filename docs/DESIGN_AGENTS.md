@@ -91,6 +91,11 @@ The Architecture Design Agent (FR-005, task 20) and the Database Design Agent (F
 - Input hash: sha256 of the masked prompt text, the prompt version and the model. A succeeded run of the same agent in the same project with the same hash is reused (its design version), unless the workflow step runs fresh (after a rejection).
 - Approving an architecture writes its technology stack and decisions to the project context as `architecture_decision` entries, replacing those of the architecture approved before it.
 
+## Implementation notes (task 21)
+- The database agent's input: the approved requirement version, the approved architecture (overview, stack, components with their codes, decision titles; from the workflow's architecture step, or the latest approved one), and the project context.
+- Further checks: column defaults are only a literal, `now()`, `current_date`, `current_timestamp` or `gen_random_uuid()`; a foreign key must reference the target's primary key or a unique column or index; `on_delete: set_null` needs nullable columns; two indexes on the same columns are refused; check expressions may not call functions. Names are checked against PostgreSQL's reserved words (such as `user`, `order`, `group`).
+- The SQL script: `BEGIN;`, one `CREATE TABLE` per table (columns, `NOT NULL`, `DEFAULT`, `UNIQUE`, the primary key and checks), then every foreign key as `ALTER TABLE ... ADD CONSTRAINT` (so table order does not matter), then indexes, `COMMIT;`. Constraint names longer than 63 characters are shortened with a hash. A test runs the script on PostgreSQL in a throwaway schema and rolls back.
+
 ## Behaviour on change requests (task 22)
 - The agent gets the current approved design, the stale section ids and the changed requirement codes.
 - It returns a full design. Sections not marked stale must come back unchanged (same ids and content), and code checks reject any other change.

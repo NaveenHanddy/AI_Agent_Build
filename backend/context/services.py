@@ -197,8 +197,9 @@ def build_for(agent: str, project: Project, sources: Optional[dict] = None) -> d
     """Everything an agent needs for one run of `project`, as plain data.
 
     `sources` may name `requirement_version_id` (it must be an approved version of this
-    project; default: the latest approved one). Later tasks add the architecture and earlier
-    designs. Raises ContextError if something required is missing.
+    project; default: the latest approved one). The database agent also gets the approved
+    architecture (`architecture_version_id`, default: the latest approved one). Later tasks add
+    earlier designs. Raises ContextError if something required is missing.
     """
     from requirements.models import RequirementVersion
 
@@ -212,11 +213,43 @@ def build_for(agent: str, project: Project, sources: Optional[dict] = None) -> d
         version = latest_approved_requirements(project.id)
     if version is None:
         raise ContextError("Approve a requirement version first.", 409)
-    return {
+    data = {
         "agent": agent,
         "project": {"id": project.id, "name": project.name, "description": project.description},
         "requirements": requirement_input(version),
         "context": active_context(project.id),
+        "sources": {"requirement_version_id": version.id},
+    }
+    if agent == "database_design":
+        architecture = _approved_architecture(project, sources.get("architecture_version_id"))
+        data["architecture"] = architecture_input(architecture)
+        data["sources"]["architecture_version_id"] = architecture.id
+    return data
+
+
+def _approved_architecture(project: Project, design_id=None):
+    from designs.models import DesignVersion
+
+    designs = DesignVersion.objects.filter(project=project, kind="architecture", status="approved")
+    design = designs.filter(pk=design_id).first() if design_id else designs.order_by("-number").first()
+    if design is None:
+        raise ContextError("Approve an architecture first.", 409)
+    return design
+
+
+def architecture_input(design) -> dict:
+    content = design.content or {}
+    return {
+        "id": design.id,
+        "number": design.number,
+        "overview": content.get("overview", ""),
+        "technology_stack": content.get("technology_stack", []),
+        "components": [
+            {"id": c.get("id"), "name": c["name"], "type": c["type"], "responsibility": c["responsibility"],
+             "requirement_codes": c.get("requirement_codes", [])}
+            for c in content.get("components", [])
+        ],
+        "decisions": [{"title": d["title"], "decision": d["decision"]} for d in content.get("decisions", [])],
     }
 
 
