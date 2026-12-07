@@ -3,6 +3,13 @@
 Each finished stage is a release, tagged in git as `vN.0.0`. Fixes to a released stage are `vN.0.1`, `vN.0.2` and so on. See "Versions" in CLAUDE.md.
 
 ## Unreleased
+
+## v2.0.0 (2026-12-07): Stage 2, Design
+Approved requirements in, reviewed and approved architecture and database designs out, run by an orchestrator with approval gates. The acceptance check against the Stage 2 parts of the SRS is in docs/ACCEPTANCE.md, and installation is in docs/SETUP.md.
+
+- **Tests:** backend 581 tests (pytest, PostgreSQL), frontend 63 tests (Vitest), two browser journeys (Playwright); no test calls a real model.
+- **Known gap:** AR-01 is partly met. The evaluation set covers the requirement agent only; the design agents have no evaluation cases yet (docs/ACCEPTANCE.md).
+
 - Stage 2 (Design) task list: docs/TASKS.md, tasks 13–24.
 - Stage 2 design docs: DATA_MODEL, API, ARCHITECTURE and SECURITY (planned sections), and the new DESIGN_AGENTS.md.
 - Stage 2 acceptance check (docs/ACCEPTANCE.md) and a second browser journey (upload, requirements, design workflow, approvals, SRS and SQL downloads); SETUP.md covers Stage 2; activity log labels for design and workflow events.
