@@ -157,7 +157,7 @@ def test_design_workflow_runs_to_the_end_through_both_gates(api_for, project, ap
     assert first_input["task_key"] == "architecture" and first_input["workflow_run_id"] == run_id
     assert script.runs[0].created_by == editor
 
-    assert waiting_gate_for(project.id, "architecture", "design_version_id", 101) == gate(run_id, "architecture_approval")
+    assert waiting_gate_for(project.id, "design_version", 101) == gate(run_id, "architecture_approval")
     act(decide_gate, gate(run_id, "architecture_approval"), True, owner)
     assert WorkflowRun.objects.get(pk=run_id).status == "waiting_approval"
     assert statuses(run_id)[2:] == [("database", "succeeded"), ("database_approval", "waiting_approval")]

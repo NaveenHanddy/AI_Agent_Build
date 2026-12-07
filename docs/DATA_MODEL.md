@@ -85,11 +85,11 @@ The design for tasks 27–53 (docs/TASKS.md); each task builds its own tables an
 
 | Table | Task | Key fields |
 |---|---|---|
-| projects (new fields) | 27, 28, 38 | mode (`test_existing`; `build_new` later), code_to_cloud (default false; owner only), major_change_files (default 10), major_change_lines (default 300), token_budget_monthly (default from the environment; 0 means no model calls) |
-| approvals (changed) | 27 | kind adds `code_change`, `test_change`, `push`, `migration`, `destructive`, `fix_limit`; the subject is exactly one of requirement_version, design_version, change_set, push_request or fix_limit (database check, existing rows kept) |
+| projects (new fields) | 27 (built: mode, thresholds), 28, 38 | mode (`test_existing`; `build_new` later), code_to_cloud (default false; owner only), major_change_files (default 10, 1 to 1,000), major_change_lines (default 300, 1 to 100,000; database checks on both ranges), token_budget_monthly (default from the environment; 0 means no model calls) |
+| approvals (changed) | 27 (registry, built), 32, 44, 45 | Subject types are registered in `workflows/subjects.py` (task 27). Each later task adds its column, its kinds and its part of the database check: push_request with kind `push` (32); change_set with `code_change`, `test_change`, `migration`, `destructive` (44); fix_limit with `fix_limit` (45). Exactly one subject, matching the kind; existing rows kept |
 | agent_executions (new fields) | 28 | skills (JSON: `[{name, version}]`, such as the stack profile and agent instructions, AR-07), commit_sha; the input hash includes both |
-| workflow_runs (changed) | 27, 35 | template adds `test_existing`; input holds workspace_id, commit_sha and whether a push is wanted |
-| agent_tasks (changed) | 35, 46 | kind adds `system`; group (repeating group name, blank otherwise), attempt (1, 2, 3), subject (JSON `{type, id}` for gates) |
+| workflow_runs (changed) | 35 | template adds `test_existing`; input holds workspace_id, commit_sha and whether a push is wanted |
+| agent_tasks (changed) | 27 (built: subject), 35, 46 | subject (JSON, gates: `{type}` from the template, `{type, id}` once waiting; migration `workflows.0002` fills it for existing gates); kind adds `system`; group (repeating group name, blank otherwise), attempt (1, 2, 3) |
 | workspaces | 30, 31 | project (one per project), kind (`git`, `local_folder`), source (GitHub URL, or the folder path for display), default_branch, protected_branches (list), head_sha, size_bytes, file_count, status (connecting, ready, failed, deleted), error, stack_profile, stack_profile_version, overrides (JSON: commands or image set by a person), created_by |
 | git_credentials | 32 | workspace, token_encrypted, scopes_note, expires_at, created_by; the token is never returned by the API or logged |
 | sandbox_runs | 29 | execution or agent_task, image, command_name, argv (JSON, no secrets), network (bool), limits (JSON), exit_code, timed_out, duration_ms, stdout_excerpt, stderr_excerpt (capped and masked) |

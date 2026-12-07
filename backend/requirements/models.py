@@ -121,8 +121,9 @@ class RequirementItem(TimeStampedModel):
 
 
 class Approval(TimeStampedModel):
-    """An owner's decision on a version, of every kind (FR-024, task 19). Exactly one subject is
-    set, and it matches `kind` (database check)."""
+    """An owner's decision, of every kind (FR-024, task 19). Exactly one subject is set, and it
+    matches `kind` (database check). Subject types are registered in workflows.subjects (task 27);
+    each new one adds its column, its kinds and its part of the check."""
 
     class Kind(models.TextChoices):
         REQUIREMENT = "requirement"
@@ -156,11 +157,24 @@ class Approval(TimeStampedModel):
         ]
 
     @property
+    def subject_type(self):
+        """The registered subject type of this approval (workflows.subjects)."""
+        from workflows.subjects import approval_subjects
+
+        for subject_type in approval_subjects():
+            if getattr(self, f"{subject_type.approval_field}_id") is not None:
+                return subject_type
+        return None
+
+    @property
     def subject(self):
-        return self.requirement_version or self.design_version
+        subject_type = self.subject_type
+        return getattr(self, subject_type.approval_field) if subject_type else None
 
     def __str__(self) -> str:
-        return f"{self.decision} {self.kind} v{self.subject.number} by {self.user}"
+        subject_type = self.subject_type
+        label = subject_type.label(self.subject) if subject_type else None
+        return f"{self.decision} {self.kind}{f' v{label}' if label is not None else ''} by {self.user}"
 
 
 class SrsDocument(TimeStampedModel):

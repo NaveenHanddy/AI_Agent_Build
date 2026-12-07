@@ -19,7 +19,6 @@ from projects.models import Project
 Kind = DesignVersion.Kind
 Status = DesignVersion.Status
 # The workflow step that produces each kind (workflows.templates).
-PRODUCING_TASK = {Kind.ARCHITECTURE: "architecture", Kind.DATABASE: "database"}
 
 
 class DesignError(Exception):
@@ -162,8 +161,9 @@ def stale_reason(version: DesignVersion) -> Optional[str]:
 
 def _decide_gate(version: DesignVersion, approved: bool, user, comment: str) -> None:
     from workflows.services import decide_gate, waiting_gate_for
+    from workflows.subjects import DESIGN_VERSION
 
-    gate = waiting_gate_for(version.project_id, PRODUCING_TASK[version.kind], "design_version_id", version.id)
+    gate = waiting_gate_for(version.project_id, DESIGN_VERSION.name, version.id)
     if gate is not None:
         decide_gate(gate, approved, user, comment)
 

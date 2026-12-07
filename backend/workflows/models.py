@@ -76,6 +76,10 @@ class AgentTask(TimeStampedModel):
         help_text="The latest agent run of this task.",
     )
     output = models.JSONField(default=dict, blank=True)
+    subject = models.JSONField(
+        default=dict, blank=True,
+        help_text="Gates: {type} from the template; {type, id} once the gate waits (workflows.subjects).",
+    )
     error = models.TextField(blank=True, default="")
 
     class Meta:

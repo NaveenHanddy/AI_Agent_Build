@@ -3,6 +3,7 @@
 Each finished stage is a release, tagged in git as `vN.0.0`. Fixes to a released stage are `vN.0.1`, `vN.0.2` and so on. See "Versions" in CLAUDE.md.
 
 ## Unreleased
+- Generic approvals and gates (task 27): approval subjects are registered in `workflows/subjects.py`, and a gate finds the subject it waits on through that registry (`agent_tasks.subject`) instead of a design-specific lookup; the change-set, push and fix-limit subjects register with their tables in tasks 32, 44 and 45. Each workflow template has its own start check and allowed project modes. Projects get `mode` (`test_existing`, editors) and the major-change thresholds `major_change_files` (10) and `major_change_lines` (300, owner only). `GET /projects/{id}/approvals` adds `subject_type`. Migrations `projects.0002_project_mode_and_change_thresholds`, `workflows.0002_agent_task_subject` (fills the subject of existing gates). Design workflows behave as before, except that a gate whose step produced nothing to approve now fails the run with a readable error instead of waiting for ever.
 - Stage 3 plan (task 26): SRS v1.2 amendment (section 16.5: existing projects, stack profiles, sandbox, Git rules, code privacy, fix loop, AR-15 to AR-27), the Stage 3 task list (tasks 26–53) and planned Stage 3 sections in ARCHITECTURE, DATA_MODEL, SECURITY and API. `build_new` moves to a later stage.
 - SECURITY.md: corrected the Semgrep licence note (engine LGPL 2.1; Semgrep Registry rules for internal business use only; third-party rules have their own licences; our own rules unrestricted).
 

@@ -50,13 +50,13 @@ Roles rank viewer < editor < owner. A user who is not a member gets 404 for ever
 | GET /projects?status=active\|archived | any | none | 200 list (only the user's projects, most recently updated first) | 422 |
 | POST /projects | logged in | `{name, description?}` | 201 project; the creator becomes owner | 422 |
 | GET /projects/{id} | viewer | none | 200 project | 404 |
-| PATCH /projects/{id} | editor for `name`, `description`; owner for `status` | any of `{name, description, status}` | 200 project | 403, 404, 409 (archived), 422 |
+| PATCH /projects/{id} | editor for `name`, `description`, `mode`; owner for `status`, `major_change_files`, `major_change_lines` | any of `{name, description, status, mode, major_change_files, major_change_lines}`; `mode` is `test_existing` only; files 1–1,000, lines 1–100,000. Changes are audited as `project.updated` with the field names | 200 project | 403, 404, 409 (archived), 422 |
 | GET /projects/{id}/members | viewer | none | 200 list | 404 |
 | POST /projects/{id}/members | owner | `{username, role}`, role `editor` or `viewer` | 201 member | 403, 404 (project or user), 409 (already a member), 422 |
 | PATCH /projects/{id}/members/{user_id} | owner | `{role}` | 200 member | 403, 404, 409 (target is the owner), 422 |
 | DELETE /projects/{id}/members/{user_id} | owner | none | 204 | 403, 404, 409 (target is the owner) |
 
-Project: `{"id", "name", "description", "status", "owner": {"id", "username"}, "role", "created_at", "updated_at"}`; `role` is the current user's role.
+Project: `{"id", "name", "description", "status", "owner": {"id", "username"}, "role", "mode", "major_change_files", "major_change_lines", "created_at", "updated_at"}`; `role` is the current user's role. `mode` is `test_existing` (task 27); a change above either threshold needs the owner's approval (task 44).
 Member: `{"user": {"id", "username"}, "role", "created_at"}`. Member emails are not exposed.
 
 Rules:
@@ -132,11 +132,11 @@ Entry: `{"id", "project_id", "kind", "title", "content", "active", "source_requi
 | GET /workflows/{id} | viewer | none | 200 the run with its tasks (the execution log). Reading an active run also notices a step whose worker died | 404 |
 | POST /workflows/{id}/cancel | editor | none | 200 run (`cancelled`); the running step's agent run is cancelled | 403, 404, 409 (not pending, running or waiting) |
 | POST /workflows/{id}/resume | editor | none | 202 run (`running`): failed and cancelled steps run again (an agent step continues its saved run; a rejected step runs fresh); steps that succeeded are kept | 403, 404, 409 (not failed or cancelled; another workflow or an analysis active; archived) |
-| GET /projects/{id}/approvals | viewer | none | 200 `[{id, kind, decision, comment, user, created_at, subject_id, subject_number}]`, newest first, every kind | 404 |
+| GET /projects/{id}/approvals | viewer | none | 200 `[{id, kind, decision, comment, user, created_at, subject_type, subject_id, subject_number}]`, newest first, every kind; `subject_type` is `requirement_version` or `design_version` (more in Stage 3); `subject_number` is null for a subject without a number | 404 |
 
 Workflow: `{"id", "project_id", "template", "status", "input", "error", "created_by", "created_at", "started_at", "finished_at", "tasks"}`. Statuses: pending, running, waiting_approval, succeeded, failed, cancelled.
-Task: `{"key", "kind" (agent, approval_gate), "agent", "depends_on", "status" (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), "attempts", "max_attempts", "error", "output" (e.g. `{design_version_id}`), "execution": {id, status, step, error, model, prompt_version, input_hash, started_at, finished_at, model_calls, input_tokens, output_tokens} or null}`.
-Gates are decided by approving or rejecting the design version they wait on (tasks 20 and 21). A gate whose step kept an already approved design (a change request with nothing to change) passes at once. While a workflow is pending or running, POST /projects/{id}/analyses returns 409; an agent run that belongs to a workflow is resumed only through the workflow (409 from /analyses/{id}/resume).
+Task: `{"key", "kind" (agent, approval_gate), "agent", "depends_on", "status" (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), "attempts", "max_attempts", "error", "output" (e.g. `{design_version_id}`), "subject" (gates: `{type}`, and `{type, id}` once waiting, task 27), "execution": {id, status, step, error, model, prompt_version, input_hash, started_at, finished_at, model_calls, input_tokens, output_tokens} or null}`.
+Gates are decided by approving or rejecting the subject they wait on, today a design version (tasks 20 and 21). A gate whose step kept an already approved design (a change request with nothing to change) passes at once. While a workflow is pending or running, POST /projects/{id}/analyses returns 409; an agent run that belongs to a workflow is resumed only through the workflow (409 from /analyses/{id}/resume).
 
 ## Designs (tasks 20 and 21)
 | Endpoint | Role | Body | Success | Errors |
@@ -162,7 +162,7 @@ The design for tasks 27–53 (docs/TASKS.md). Each task fixes the exact request 
 
 | Endpoint | Role | Purpose |
 |---|---|---|
-| PATCH /projects/{id} | owner for `code_to_cloud`, `token_budget_monthly`, `major_change_files`, `major_change_lines`; editor for `mode` | New project settings (task 27, 28, 38). Changing `code_to_cloud` is audited. |
+| PATCH /projects/{id} | owner for `code_to_cloud`, `token_budget_monthly`; `mode` and the thresholds are built (task 27, see above) | New project settings (task 28, 38). Changing `code_to_cloud` is audited. |
 | POST /projects/{id}/workspace | editor | Connect `{kind: "git", url}` (GitHub https) or `{kind: "local_folder", path}` (below the allowed root, at most 500 MB and 50,000 files); 202, connecting runs in the worker (task 30, 31) |
 | GET /projects/{id}/workspace | viewer | Status, default branch, head commit, size, stack profile and version, overrides |
 | DELETE /projects/{id}/workspace | owner | Delete the workspace and its files |

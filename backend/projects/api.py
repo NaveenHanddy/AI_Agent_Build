@@ -22,6 +22,7 @@ router = Router(tags=["projects"])
 User = get_user_model()
 
 ERRORS = {401: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut, 422: ErrorOut}
+OWNER_FIELDS = {"status", "major_change_files", "major_change_lines"}
 
 
 def _project_out(project: Project, role: str) -> dict:
@@ -32,6 +33,9 @@ def _project_out(project: Project, role: str) -> dict:
         "status": project.status,
         "owner": project.owner,
         "role": role,
+        "mode": project.mode,
+        "major_change_files": project.major_change_files,
+        "major_change_lines": project.major_change_lines,
         "created_at": project.created_at,
         "updated_at": project.updated_at,
     }
@@ -68,19 +72,20 @@ def get_project(request, project_id: int):
 
 @router.patch("/{int:project_id}", response={200: ProjectOut, **ERRORS})
 def update_project(request, project_id: int, data: ProjectPatch):
-    """Edit name or description (owner, editor). Archive or restore with `status` (owner only)."""
+    """Edit name, description or mode (owner, editor). Archive or restore with `status`, and set
+    the major-change thresholds (owner only)."""
     changes = data.model_dump(exclude_unset=True)
     if not changes:
         raise HttpError(422, "Nothing to update.")
     if any(changes.get(field) is None for field in changes):
         raise HttpError(422, "Fields cannot be null.")
 
-    min_role = Role.OWNER if "status" in changes else Role.EDITOR
+    min_role = Role.OWNER if OWNER_FIELDS & changes.keys() else Role.EDITOR
     membership = get_membership(request.auth, project_id, min_role)
     project = membership.project
 
     final_status = changes.get("status", project.status)
-    edits_content = bool({"name", "description"} & changes.keys())
+    edits_content = bool(changes.keys() - {"status"})
     if edits_content and final_status == Project.Status.ARCHIVED:
         raise HttpError(409, "Archived projects cannot be edited. Restore the project first.")
 

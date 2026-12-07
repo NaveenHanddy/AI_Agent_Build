@@ -16,6 +16,7 @@ from requirements.models import Approval
 from workflows.access import get_workflow_for_user
 from workflows.models import WorkflowRun
 from workflows.services import ACTIVE, WorkflowError, advance, cancel_workflow, resume_workflow, start_workflow
+from workflows.subjects import approval_subjects
 
 router = Router(tags=["workflows"])
 
@@ -53,6 +54,7 @@ class TaskOut(Schema):
     max_attempts: int
     error: str
     output: dict
+    subject: dict = {}
     execution: Optional[ExecutionSummary]
 
 
@@ -77,8 +79,9 @@ class ApprovalOut(Schema):
     comment: str
     user: UserRef
     created_at: datetime
+    subject_type: str
     subject_id: int
-    subject_number: int
+    subject_number: Optional[int]
 
 
 def _workflow_out(run: WorkflowRun) -> dict:
@@ -107,7 +110,7 @@ def _workflow_out(run: WorkflowRun) -> dict:
             {
                 "key": t.key, "kind": t.kind, "agent": t.agent, "depends_on": t.depends_on, "status": t.status,
                 "attempts": t.attempts, "max_attempts": t.max_attempts, "error": t.error, "output": t.output,
-                "execution": executions.get(t.execution_id),
+                "subject": t.subject, "execution": executions.get(t.execution_id),
             }
             for t in tasks
         ],
@@ -167,16 +170,17 @@ def resume(request, run_id: int):
 def list_approvals(request, project_id: int):
     """Approval decisions of every kind in the project, newest first."""
     get_membership(request.auth, project_id)
-    approvals = Approval.objects.filter(
-        Q(requirement_version__project_id=project_id) | Q(design_version__project_id=project_id)
-    ).select_related("user", "requirement_version", "design_version")
-    return Status(
-        200,
-        [
-            {
-                "id": a.id, "kind": a.kind, "decision": a.decision, "comment": a.comment, "user": a.user,
-                "created_at": a.created_at, "subject_id": a.subject.id, "subject_number": a.subject.number,
-            }
-            for a in approvals
-        ],
-    )
+    subjects = approval_subjects()
+    in_project = Q()
+    for subject_type in subjects:
+        in_project |= Q(**{f"{subject_type.approval_field}__{subject_type.project_path}": project_id})
+    approvals = Approval.objects.filter(in_project).select_related("user", *(s.approval_field for s in subjects))
+    out = []
+    for a in approvals:
+        subject_type, subject = a.subject_type, a.subject
+        out.append({
+            "id": a.id, "kind": a.kind, "decision": a.decision, "comment": a.comment, "user": a.user,
+            "created_at": a.created_at, "subject_type": subject_type.name, "subject_id": subject.pk,
+            "subject_number": subject_type.label(subject),
+        })
+    return Status(200, out)

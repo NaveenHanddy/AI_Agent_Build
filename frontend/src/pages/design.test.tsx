@@ -109,7 +109,7 @@ describe("design tab", () => {
       "GET /projects/7/versions": [APPROVED_V1],
       "GET /projects/7/approvals": [
         { id: 1, kind: "requirement", decision: "approved", comment: "Good", user: { id: 1, username: "olivia" },
-          created_at: "2026-12-04T11:00:00Z", subject_id: 30, subject_number: 1 },
+          created_at: "2026-12-04T11:00:00Z", subject_type: "requirement_version", subject_id: 30, subject_number: 1 },
       ],
     });
     renderApp("/projects/7?tab=design");

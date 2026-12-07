@@ -20,6 +20,9 @@ export interface Project {
   status: "active" | "archived";
   owner: UserRef;
   role: Role;
+  mode: "test_existing";
+  major_change_files: number;
+  major_change_lines: number;
   created_at: string;
   updated_at: string;
 }
@@ -235,6 +238,7 @@ export interface WorkflowTask {
   max_attempts: number;
   error: string;
   output: { design_version_id?: number; rejected?: boolean; reused_from?: number };
+  subject?: { type?: string; id?: number };
   execution: ExecutionSummary | null;
 }
 
@@ -294,6 +298,7 @@ export interface ApprovalEntry {
   comment: string;
   user: UserRef;
   created_at: string;
+  subject_type: string;
   subject_id: number;
-  subject_number: number;
+  subject_number: number | null;
 }

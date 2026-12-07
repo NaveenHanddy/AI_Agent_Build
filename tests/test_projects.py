@@ -1,5 +1,6 @@
 import pytest
 
+from audit.models import AuditLog
 from projects.models import Project, ProjectMember
 
 pytestmark = pytest.mark.django_db
@@ -305,3 +306,60 @@ def test_member_of_another_project_cannot_be_changed_through_this_one(api_for, p
 
     assert response.status_code == 404
     assert ProjectMember.objects.get(project_id=other["id"], user=outsider).role == "owner"
+
+
+# --- Mode and major-change thresholds (task 27) ---------------------------------------------------
+
+
+def test_new_projects_have_the_default_mode_and_thresholds(api_for, owner):
+    body = api_for(owner).post("/api/projects", {"name": "New"}).json()
+
+    assert (body["mode"], body["major_change_files"], body["major_change_lines"]) == ("test_existing", 10, 300)
+
+
+def test_editor_can_set_the_mode_but_not_the_thresholds(api_for, project, editor):
+    api = api_for(editor)
+
+    assert api.patch(url(project), {"mode": "test_existing"}).status_code == 200
+    for change in ({"major_change_files": 5}, {"major_change_lines": 50}, {"mode": "test_existing", "major_change_files": 5}):
+        assert api.patch(url(project), change).status_code == 403
+    project.refresh_from_db()
+    assert (project.major_change_files, project.major_change_lines) == (10, 300)
+
+
+def test_owner_sets_the_thresholds_and_the_change_is_audited(api_for, project, owner):
+    response = api_for(owner).patch(url(project), {"major_change_files": 5, "major_change_lines": 120})
+
+    assert response.status_code == 200
+    assert (response.json()["major_change_files"], response.json()["major_change_lines"]) == (5, 120)
+    entry = AuditLog.objects.filter(action="project.updated").latest("id")
+    assert entry.details == {"fields": ["major_change_files", "major_change_lines"]}
+
+
+@pytest.mark.parametrize("change", [
+    {"mode": "build_new"}, {"mode": "anything"},
+    {"major_change_files": 0}, {"major_change_files": 1001}, {"major_change_lines": 0}, {"major_change_lines": 100001},
+    {"major_change_files": None},
+])
+def test_invalid_mode_or_thresholds_are_refused(api_for, project, owner, change):
+    response = api_for(owner).patch(url(project), change)
+
+    assert response.status_code == 422
+    project.refresh_from_db()
+    assert (project.mode, project.major_change_files, project.major_change_lines) == ("test_existing", 10, 300)
+
+
+def test_the_database_keeps_the_thresholds_in_range(project):
+    from django.db import IntegrityError, transaction
+
+    for field in ("major_change_files", "major_change_lines"):
+        with pytest.raises(IntegrityError), transaction.atomic():
+            Project.objects.filter(pk=project.pk).update(**{field: 0})
+
+
+def test_settings_of_an_archived_project_cannot_be_changed(api_for, project, owner):
+    api = api_for(owner)
+    api.patch(url(project), {"status": "archived"})
+
+    assert api.patch(url(project), {"major_change_files": 5}).status_code == 409
+    assert api.patch(url(project), {"status": "active", "major_change_files": 5}).status_code == 200

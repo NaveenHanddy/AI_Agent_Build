@@ -107,7 +107,8 @@ export function DesignPanel({ project }: { project: Project }) {
           <ul aria-label="Approval history">
             {data.approvals.map((a) => (
               <li key={a.id}>
-                <Badge tone={a.decision === "approved" ? "good" : "bad"}>{a.decision}</Badge> {a.kind} v{a.subject_number} by{" "}
+                <Badge tone={a.decision === "approved" ? "good" : "bad"}>{a.decision}</Badge> {a.kind}
+                {a.subject_number !== null && ` v${a.subject_number}`} by{" "}
                 {a.user.username}, {formatDate(a.created_at)}
                 {a.comment && <span className="muted"> “{a.comment}”</span>}
               </li>

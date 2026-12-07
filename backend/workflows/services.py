@@ -11,7 +11,9 @@ from django.utils import timezone
 from agents.models import AgentExecution
 from audit.services import record_for_project_id
 from projects.models import Project
+from workflows.errors import WorkflowError
 from workflows.models import AgentTask, WorkflowRun
+from workflows.subjects import get_subject
 from workflows.templates import TEMPLATES
 
 logger = logging.getLogger(__name__)
@@ -24,13 +26,6 @@ ACTIVE = (RunStatus.PENDING, RunStatus.RUNNING, RunStatus.WAITING_APPROVAL)
 RUNNING = (RunStatus.PENDING, RunStatus.RUNNING)  # An analysis may not run alongside these.
 RESUMABLE = (RunStatus.FAILED, RunStatus.CANCELLED)
 FINISHED_TASK = (TaskStatus.SUCCEEDED, TaskStatus.FAILED, TaskStatus.CANCELLED)
-
-
-class WorkflowError(Exception):
-    def __init__(self, message: str, status: int = 409) -> None:
-        super().__init__(message)
-        self.message = message
-        self.status = status
 
 
 def enqueue_advance(run_id: int) -> None:
@@ -62,55 +57,33 @@ def _check_no_active_analysis(project: Project) -> None:
 
 
 def start_workflow(project: Project, user, template: str, run_input: dict) -> WorkflowRun:
-    """Start a workflow. For `design`, `requirement_version_id` must be the project's latest
-    approved requirement version."""
-    from context.services import latest_approved_requirements
-    from requirements.models import RequirementVersion
-
-    if template not in TEMPLATES:
+    """Start a workflow: the checks every template shares (project active, mode allowed, no
+    other workflow or analysis in progress), then the template's own start check."""
+    spec = TEMPLATES.get(template)
+    if spec is None:
         raise WorkflowError(f"Unknown workflow template '{template}'.", 422)
     with transaction.atomic():
         project = Project.objects.select_for_update().get(pk=project.pk)
         if project.status == Project.Status.ARCHIVED:
             raise WorkflowError("Archived projects cannot run workflows.")
-        version_id = run_input.get("requirement_version_id")
-        if not RequirementVersion.objects.filter(pk=version_id, project=project).exists():
-            raise WorkflowError("Requirement version not found.", 404)
-        latest = latest_approved_requirements(project.id)
-        if latest is None or latest.id != version_id:
-            raise WorkflowError("Designs are made from the latest approved requirement version.")
+        if project.mode not in spec.modes:
+            raise WorkflowError(f"The '{template}' workflow is not available for projects in mode '{project.mode}'.")
+        run_input = spec.check_start(project, run_input)
         if active_workflow(project.id):
             raise WorkflowError("This project already has a workflow in progress.")
         _check_no_active_analysis(project)
-        if template == WorkflowRun.Template.DESIGN_UPDATE:
-            _check_update_needed(project, latest)
-            run_input = {**run_input, "update": True}
 
         run = WorkflowRun.objects.create(project=project, template=template, input=run_input, created_by=user)
-        for position, spec in enumerate(TEMPLATES[template]):
+        for position, task in enumerate(spec.tasks):
             AgentTask.objects.create(
-                workflow_run=run, key=spec.key, position=position, kind=spec.kind, agent=spec.agent,
-                depends_on=list(spec.depends_on), max_attempts=spec.max_attempts,
+                workflow_run=run, key=task.key, position=position, kind=task.kind, agent=task.agent,
+                depends_on=list(task.depends_on), max_attempts=task.max_attempts,
+                subject={"type": task.subject} if task.subject else {},
             )
-        record_for_project_id(
-            "workflow.started", project.id, user=user, workflow_id=run.id, template=template,
-            requirement_version_id=version_id,
-        )
+        ids = {k: v for k, v in run_input.items() if k.endswith("_id")}
+        record_for_project_id("workflow.started", project.id, user=user, workflow_id=run.id, template=template, **ids)
         enqueue_advance(run.id)
     return run
-
-
-def _check_update_needed(project: Project, latest) -> None:
-    from designs.models import DesignVersion
-
-    approved = {
-        kind: DesignVersion.objects.filter(project=project, kind=kind, status="approved").order_by("-number").first()
-        for kind in (DesignVersion.Kind.ARCHITECTURE, DesignVersion.Kind.DATABASE)
-    }
-    if approved[DesignVersion.Kind.ARCHITECTURE] is None:
-        raise WorkflowError("There is no approved architecture to update. Run the design workflow first.")
-    if all(d is None or (d.requirement_version_id == latest.id and not d.stale_sections) for d in approved.values()):
-        raise WorkflowError("The approved designs are already up to date.")
 
 
 # --- Advance -----------------------------------------------------------------------------------
@@ -142,29 +115,40 @@ def advance(run_id: int) -> Optional[WorkflowRun]:
                 ):
                     if task.kind == AgentTask.Kind.AGENT:
                         _start_agent(run, task, by_key)
-                    elif _already_approved(task, by_key):
-                        # A change request kept the approved design as it is: nothing to approve.
-                        task.status = TaskStatus.SUCCEEDED
-                        task.save(update_fields=["status", "updated_at"])
-                        record_for_project_id("workflow.gate_skipped", run.project_id, workflow_id=run.id, task=task.key)
                     else:
-                        task.status = TaskStatus.WAITING_APPROVAL
-                        task.save(update_fields=["status", "updated_at"])
-                        record_for_project_id(
-                            "workflow.waiting_approval", run.project_id, workflow_id=run.id, task=task.key
-                        )
-            _set_run_status(run, tasks)
+                        _open_gate(run, task, by_key)
+                        if run.status not in ACTIVE:
+                            break
+            if run.status in ACTIVE:
+                _set_run_status(run, tasks)
         run.save()
     return run
 
 
-def _already_approved(gate: AgentTask, by_key: dict) -> bool:
-    from designs.models import DesignVersion
-
-    ids = [by_key[d].output.get("design_version_id") for d in gate.depends_on]
-    return bool(ids) and all(ids) and DesignVersion.objects.filter(
-        pk__in=ids, status=DesignVersion.Status.APPROVED
-    ).count() == len(set(ids))
+def _open_gate(run: WorkflowRun, gate: AgentTask, by_key: dict) -> None:
+    """A gate's steps have finished: find its subject in their output and wait for the owner,
+    or pass at once when the subject is already approved (a change request that kept an
+    approved design as it was)."""
+    subject_type = get_subject(gate.subject["type"])
+    ids = {by_key[d].output.get(subject_type.output_key) for d in gate.depends_on}
+    subject_id = ids.pop() if len(ids) == 1 and None not in ids else None
+    if subject_id is None:
+        gate.status = TaskStatus.FAILED
+        gate.error = "The step before this approval produced nothing to approve."
+        gate.save(update_fields=["status", "error", "updated_at"])
+        _finish_run(run, RunStatus.FAILED, f"The '{gate.key}' step failed: {gate.error}")
+        record_for_project_id("workflow.failed", run.project_id, workflow_id=run.id, task=gate.key)
+        return
+    gate.subject = {"type": subject_type.name, "id": subject_id}
+    subject = subject_type.get(subject_id)
+    if subject is not None and subject_type.is_approved(subject):
+        gate.status = TaskStatus.SUCCEEDED
+        gate.save(update_fields=["status", "subject", "updated_at"])
+        record_for_project_id("workflow.gate_skipped", run.project_id, workflow_id=run.id, task=gate.key)
+        return
+    gate.status = TaskStatus.WAITING_APPROVAL
+    gate.save(update_fields=["status", "subject", "updated_at"])
+    record_for_project_id("workflow.waiting_approval", run.project_id, workflow_id=run.id, task=gate.key)
 
 
 def _take_in_execution(run: WorkflowRun, task: AgentTask, by_key: dict) -> None:
@@ -252,17 +236,15 @@ def on_execution_finished(execution: AgentExecution) -> None:
 # --- Approval gates ------------------------------------------------------------------------------
 
 
-def waiting_gate_for(project_id: int, agent_task_key: str, output_key: str, output_id: int) -> Optional[AgentTask]:
-    """The gate waiting on the output of `agent_task_key` (for example the architecture step's
-    design version) in the project's active workflow."""
+def waiting_gate_for(project_id: int, subject_type: str, subject_id: int) -> Optional[AgentTask]:
+    """The gate in the project's active workflow that waits on this subject (for example
+    design version 12), whatever step produced it."""
     run = active_workflow(project_id)
     if run is None:
         return None
-    producer = run.tasks.filter(key=agent_task_key, output__contains={output_key: output_id}).first()
-    if producer is None:
-        return None
     return run.tasks.filter(
-        kind=AgentTask.Kind.APPROVAL_GATE, status=TaskStatus.WAITING_APPROVAL, depends_on__contains=[producer.key]
+        kind=AgentTask.Kind.APPROVAL_GATE, status=TaskStatus.WAITING_APPROVAL,
+        subject={"type": subject_type, "id": subject_id},
     ).first()
 
 
@@ -344,8 +326,10 @@ def resume_workflow(run: WorkflowRun, user) -> WorkflowRun:
             task.error = ""
             execution = task.execution
             if task.kind == AgentTask.Kind.APPROVAL_GATE or execution is None:
+                # A gate finds its subject again when the step before it finishes.
                 task.status = TaskStatus.BLOCKED
-                task.save(update_fields=["status", "error", "updated_at"])
+                task.subject = {"type": task.subject["type"]} if task.subject.get("type") else {}
+                task.save(update_fields=["status", "subject", "error", "updated_at"])
             elif task.output.get("rejected") or execution.status not in RESUMABLE_EXECUTION:
                 task.output, task.attempts = {}, 0
                 _start_agent(run, task, by_key, fresh=True)
