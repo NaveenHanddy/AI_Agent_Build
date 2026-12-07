@@ -21,7 +21,16 @@ def _requirement_analysis(execution: AgentExecution) -> AgentExecution:
     return run_requirement_analysis(execution)
 
 
-RUNNERS: dict[str, Runner] = {REQUIREMENT_ANALYSIS: _requirement_analysis}
+def _architecture_design(execution: AgentExecution) -> AgentExecution:
+    from agents.architecture_agent.agent import run_architecture_design
+
+    return run_architecture_design(execution)
+
+
+RUNNERS: dict[str, Runner] = {
+    REQUIREMENT_ANALYSIS: _requirement_analysis,
+    ARCHITECTURE_DESIGN: _architecture_design,
+}
 
 
 def get_runner(agent: str) -> Optional[Runner]:

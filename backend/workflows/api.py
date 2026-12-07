@@ -3,7 +3,7 @@ projects.access and workflows.access: 404 for non-members, 403 for a role too lo
 from datetime import datetime
 from typing import Literal, Optional
 
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import Coalesce
 from ninja import Router, Schema, Status
 from ninja.errors import HttpError
@@ -167,9 +167,9 @@ def resume(request, run_id: int):
 def list_approvals(request, project_id: int):
     """Approval decisions of every kind in the project, newest first."""
     get_membership(request.auth, project_id)
-    approvals = Approval.objects.filter(requirement_version__project_id=project_id).select_related(
-        "user", "requirement_version"
-    )
+    approvals = Approval.objects.filter(
+        Q(requirement_version__project_id=project_id) | Q(design_version__project_id=project_id)
+    ).select_related("user", "requirement_version", "design_version")
     return Status(
         200,
         [

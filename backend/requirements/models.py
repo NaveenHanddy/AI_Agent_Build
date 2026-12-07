@@ -122,7 +122,7 @@ class RequirementItem(TimeStampedModel):
 
 class Approval(TimeStampedModel):
     """An owner's decision on a version, of every kind (FR-024, task 19). Exactly one subject is
-    set, and it matches `kind` (database check). Design versions are added in task 20."""
+    set, and it matches `kind` (database check)."""
 
     class Kind(models.TextChoices):
         REQUIREMENT = "requirement"
@@ -137,6 +137,9 @@ class Approval(TimeStampedModel):
     requirement_version = models.ForeignKey(
         RequirementVersion, on_delete=models.CASCADE, null=True, blank=True, related_name="approvals"
     )
+    design_version = models.ForeignKey(
+        "designs.DesignVersion", on_delete=models.CASCADE, null=True, blank=True, related_name="approvals"
+    )
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     decision = models.CharField(max_length=20, choices=Decision.choices)
     comment = models.TextField(blank=True, default="")
@@ -146,14 +149,15 @@ class Approval(TimeStampedModel):
         ordering = ["-created_at", "-id"]
         constraints = [
             models.CheckConstraint(
-                condition=Q(kind="requirement", requirement_version__isnull=False),
+                condition=Q(kind="requirement", requirement_version__isnull=False, design_version__isnull=True)
+                | Q(kind__in=["architecture", "database"], requirement_version__isnull=True, design_version__isnull=False),
                 name="approvals_subject_matches_kind",
             ),
         ]
 
     @property
     def subject(self):
-        return self.requirement_version
+        return self.requirement_version or self.design_version
 
     def __str__(self) -> str:
         return f"{self.decision} {self.kind} v{self.subject.number} by {self.user}"

@@ -17,6 +17,7 @@ from audit.api import router as audit_router
 from config.middleware import error_code_for
 from config.schemas import ErrorOut
 from context.api import router as context_router
+from designs.api import router as designs_router
 from projects.api import router as projects_router
 from requirements.api import router as requirements_router
 from workflows.api import router as workflows_router
@@ -89,3 +90,4 @@ api.add_router("", agents_router)
 api.add_router("", audit_router)
 api.add_router("", context_router)
 api.add_router("", workflows_router)
+api.add_router("", designs_router)

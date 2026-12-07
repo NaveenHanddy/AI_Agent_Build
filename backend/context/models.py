@@ -27,6 +27,14 @@ class ContextEntry(TimeStampedModel):
         related_name="context_entries",
         help_text="The approved version this entry was written from; empty for entries people write.",
     )
+    source_design_version = models.ForeignKey(
+        "designs.DesignVersion",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="context_entries",
+        help_text="The approved design this entry was written from (architecture decisions).",
+    )
     active = models.BooleanField(default=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"

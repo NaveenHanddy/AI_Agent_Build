@@ -14,6 +14,7 @@ Stage 1 endpoints are built. Stage 2 endpoints (end of this file) are planned; e
 | GET, POST /projects/{id}/context; PATCH, DELETE /context/{id} | Project context |
 | POST, GET /projects/{id}/workflows; GET /workflows/{id}; POST /workflows/{id}/cancel, /resume | Design workflows |
 | GET /projects/{id}/approvals | Approval history |
+| GET /projects/{id}/designs; GET, PATCH /designs/{id}; POST /designs/{id}/approve, /reject | Designs |
 | GET /analyses/{id} | Status and errors |
 | POST /analyses/{id}/cancel | Cancel |
 | GET /projects/{id}/versions | Version list |
@@ -137,6 +138,17 @@ Workflow: `{"id", "project_id", "template", "status", "input", "error", "created
 Task: `{"key", "kind" (agent, approval_gate), "agent", "depends_on", "status" (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), "attempts", "max_attempts", "error", "output" (e.g. `{design_version_id}`), "execution": {id, status, step, error, model, prompt_version, input_hash, started_at, finished_at, model_calls, input_tokens, output_tokens} or null}`.
 Gates are decided by approving or rejecting the design version they wait on (tasks 20 and 21). While a workflow is pending or running, POST /projects/{id}/analyses returns 409; an agent run that belongs to a workflow is resumed only through the workflow (409 from /analyses/{id}/resume).
 
+## Designs (tasks 20 and 21)
+| Endpoint | Role | Body | Success | Errors |
+|---|---|---|---|---|
+| GET /projects/{id}/designs?kind=architecture\|database | viewer | none | 200 design summaries, newest first | 404, 422 (other kind) |
+| GET /designs/{id} | viewer | none | 200 design | 404 |
+| PATCH /designs/{id} | editor | `{content, updated_at?}`: the whole content, validated by the kind's schema and code checks (docs/DESIGN_AGENTS.md). Items keep their `id`; new items have an empty id and get the next one | 200 draft changed in place; 201 new draft based on an approved design | 403, 404, 409 (archived, or `updated_at` is stale), 422 (schema or code checks, unknown id; the message lists up to 10 problems) |
+| POST /designs/{id}/approve | owner | `{comment?}` | 200 design (`approved`). Records an approval of the design's kind, writes its decisions and technology stack to the project context (architecture), and releases the workflow gate waiting on it | 403, 404, 409 (archived; already approved; made from an older requirement version or, for a database design, an older architecture; stale sections), 422 (content no longer valid) |
+| POST /designs/{id}/reject | owner | `{comment?}` | 200 design (stays a draft). Records a rejection; a workflow waiting on it is cancelled (resuming it runs the step fresh) | 403, 404, 409 (archived, already approved) |
+
+Design summary: `{"id", "project_id", "kind", "number", "status", "requirement_version_id", "requirement_version_number", "architecture_version_id", "based_on_id", "execution_id", "stale_sections", "created_by", "created_at", "updated_at"}`. Design: the summary plus `content`, `latest_decision` ({user, decision, comment, created_at} or null), `can_approve`, `approve_blocked_reason`, `prompt_version` and `model` (of the run that made it; blank for an edit).
+
 ## Activity (audit log)
 | Endpoint | Role | Body | Success | Errors |
 |---|---|---|---|---|
@@ -149,9 +161,6 @@ Same rules as Stage 1: session and CSRF, the error shape, 404 for projects the u
 
 | Endpoint | Role | Task | Purpose |
 |---|---|---|---|
-| GET /projects/{id}/designs?kind= | viewer | 20, 21 | Design versions, newest first |
-| GET, PATCH /designs/{id} | viewer, editor | 20, 21 | Read; edit (the same rules as PATCH /versions/{id}: 200 in place, 201 new draft, 409 on a stale `updated_at`) |
-| POST /designs/{id}/approve, /designs/{id}/reject | owner | 19–21 | `{comment}`; approving releases the workflow gate, rejecting cancels the workflow |
 | GET /designs/{id}/sql | viewer | 21 | The DDL script (database designs only), as an attachment |
 | POST /projects/{id}/workflows with `template: "design_update"` | editor | 22 | Update only the stale sections after a new requirement version is approved |
 

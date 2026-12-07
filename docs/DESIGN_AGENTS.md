@@ -85,6 +85,12 @@ The Architecture Design Agent (FR-005, task 20) and the Database Design Agent (F
 - It's a single PostgreSQL DDL file: CREATE TABLE, constraints and CREATE INDEX.
 - It's offered for download (`GET /designs/{id}/sql`) and **never run** by the platform. Running migrations is Stage 3 or later, behind an FR-024 approval.
 
+## Implementation notes (task 20)
+- Ids: an item of agent output named like an item of the previous design of that kind (case and spacing ignored) keeps its id; anything else gets the next number after the highest ever used in the project, so ids are never reused. An edit keeps the ids it sends, which must belong to the version being edited.
+- Diagram names: in `component` diagrams every node label must be the name of a component or an integration; `data_flow` diagrams may also show people and outside actors. Lines starting with `subgraph`, `style`, `classDef`, `click` and similar are not read as nodes (`click` is rejected anyway).
+- Input hash: sha256 of the masked prompt text, the prompt version and the model. A succeeded run of the same agent in the same project with the same hash is reused (its design version), unless the workflow step runs fresh (after a rejection).
+- Approving an architecture writes its technology stack and decisions to the project context as `architecture_decision` entries, replacing those of the architecture approved before it.
+
 ## Behaviour on change requests (task 22)
 - The agent gets the current approved design, the stale section ids and the changed requirement codes.
 - It returns a full design. Sections not marked stale must come back unchanged (same ids and content), and code checks reject any other change.

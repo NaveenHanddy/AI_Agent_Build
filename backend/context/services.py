@@ -121,6 +121,35 @@ def record_requirement_approval(version, user) -> ContextEntry:
     )
 
 
+def record_design_approval(design, user) -> list[ContextEntry]:
+    """Called inside the approval transaction of an architecture: its technology stack and
+    decisions become the project's architecture_decision context, replacing those of the
+    architecture approved before it."""
+    if design.kind != "architecture":
+        return []
+    ContextEntry.objects.filter(project_id=design.project_id, kind=Kind.ARCHITECTURE_DECISION, active=True).exclude(
+        source_design_version__isnull=True
+    ).update(active=False)
+    content = design.content or {}
+    entries = []
+    stack = content.get("technology_stack") or []
+    if stack:
+        lines = [f"- {t['layer']}: {t['choice']} ({t['reason']})" for t in stack]
+        entries.append(("Technology stack (architecture v%d)" % design.number, "\n".join(lines)))
+    for decision in content.get("decisions") or []:
+        text = f"{decision['decision']}\nReason: {decision['reason']}"
+        if decision.get("alternatives"):
+            text += f"\nAlternatives considered: {', '.join(decision['alternatives'])}"
+        entries.append((f"{decision.get('id', '')}: {decision['title']}".strip(": ")[:TITLE_MAX], text))
+    return [
+        ContextEntry.objects.create(
+            project_id=design.project_id, kind=Kind.ARCHITECTURE_DECISION, title=title[:TITLE_MAX],
+            content=_shorten(text), source_design_version=design, created_by=user,
+        )
+        for title, text in entries
+    ]
+
+
 # --- Agent input ----------------------------------------------------------------------------
 
 

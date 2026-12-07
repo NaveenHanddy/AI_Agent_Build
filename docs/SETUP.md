@@ -88,7 +88,7 @@ python backend/manage.py seed_model_config      # from AI_PROVIDER and AI_MODEL,
 python backend/manage.py createsuperuser        # for /admin (model config, audit log)
 cd frontend && npm ci && cd ..
 ```
-To change the model later, edit the active **AI model config** row in `/admin`, or rerun `seed_model_config --provider <name> --model <model>`.
+To change the model later, edit the active **AI model config** row in `/admin`, or rerun `seed_model_config --provider <name> --model <model>`. The design agents use the same model unless you give them their own: `seed_model_config --purpose architecture_design` (or `database_design`) `--provider <name> --model <model>`.
 
 ## 5. Run it locally
 Use three terminals, each run from the repository folder with `source .venv/bin/activate`.

@@ -5,7 +5,9 @@ from common.models import TimeStampedModel
 
 # Purposes the platform asks models for. Each needs one active ai_model_config row.
 PURPOSE_REQUIREMENT_ANALYSIS = "requirement_analysis"
-PURPOSES = [PURPOSE_REQUIREMENT_ANALYSIS]
+PURPOSE_ARCHITECTURE_DESIGN = "architecture_design"
+PURPOSE_DATABASE_DESIGN = "database_design"
+PURPOSES = [PURPOSE_REQUIREMENT_ANALYSIS, PURPOSE_ARCHITECTURE_DESIGN, PURPOSE_DATABASE_DESIGN]
 
 
 class AIModelConfig(TimeStampedModel):
