@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 from common.models import TimeStampedModel
 
@@ -120,11 +121,22 @@ class RequirementItem(TimeStampedModel):
 
 
 class Approval(TimeStampedModel):
+    """An owner's decision on a version, of every kind (FR-024, task 19). Exactly one subject is
+    set, and it matches `kind` (database check). Design versions are added in task 20."""
+
+    class Kind(models.TextChoices):
+        REQUIREMENT = "requirement"
+        ARCHITECTURE = "architecture"
+        DATABASE = "database"
+
     class Decision(models.TextChoices):
         APPROVED = "approved"
-        REJECTED = "rejected"  # Reserved: Stage 1 has no reject endpoint.
+        REJECTED = "rejected"
 
-    version = models.ForeignKey(RequirementVersion, on_delete=models.CASCADE, related_name="approvals")
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.REQUIREMENT)
+    requirement_version = models.ForeignKey(
+        RequirementVersion, on_delete=models.CASCADE, null=True, blank=True, related_name="approvals"
+    )
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     decision = models.CharField(max_length=20, choices=Decision.choices)
     comment = models.TextField(blank=True, default="")
@@ -132,9 +144,19 @@ class Approval(TimeStampedModel):
     class Meta:
         db_table = "approvals"
         ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind="requirement", requirement_version__isnull=False),
+                name="approvals_subject_matches_kind",
+            ),
+        ]
+
+    @property
+    def subject(self):
+        return self.requirement_version
 
     def __str__(self) -> str:
-        return f"{self.decision} v{self.version.number} by {self.user}"
+        return f"{self.decision} {self.kind} v{self.subject.number} by {self.user}"
 
 
 class SrsDocument(TimeStampedModel):

@@ -80,14 +80,17 @@ React UI -> API -> workflows (orchestrator) -> Celery -> agent registry -> requi
                                      \-> PostgreSQL (workflow state, design versions, approvals, context, files)
 ```
 - **New backend apps:**
-  - `workflows`: runs, tasks, the orchestrator, approval gates
+  - `workflows`: runs, tasks, the orchestrator, approval gates (built, task 19)
   - `designs`: design versions, editing, approval, the SQL generator, staleness
   - `context`: project context (built, task 18)
 - **New agent packages:** `agents/architecture_agent`, `agents/database_agent`, and `agents/evals` (eval cases and scoring).
 - **File input (built):** `requirements/files.py` (type detection and extraction), `services.upload_requirement_file`, the `requirement_files` table, and `config.middleware.UploadSizeMiddleware`. Extraction runs in the upload request, not in Celery: files are at most 10 MB and 500 pages.
 - **SRS export (built):** `requirements/export.py`, served by `GET /versions/{id}/export`. Built in the request (no Celery): an SRS is small.
 
-### Orchestrator (task 19)
+### Orchestrator (task 19, built)
+- App `backend/workflows`: `templates.py` (task lists), `services.py` (start, `advance`, gates, cancel, resume), `tasks.py` (`workflows.advance`), `api.py`. `agents.tasks.run_analysis` and `agents.services.cancel_analysis` call `workflows.services.on_execution_finished`, which queues `advance` for the step's workflow.
+- A step's execution `input` is the run's input plus `workflow_run_id`, `task_key`, `upstream` (outputs of succeeded steps, such as the approved architecture's `design_version_id`) and `fresh`. A runner reports success with `design_version_id` (or `version_id`) in its state, and marks a temporary failure with `error_temporary: true`.
+- Gates are decided with `decide_gate(gate, approved, user)`, which the code approving the gate's subject calls in its own transaction (`waiting_gate_for` finds the gate waiting on a design version).
 - A workflow template is a list of tasks with dependencies, defined in code. Template `design`:
   1. `architecture` (agent)
   2. `architecture_approval` (gate)
@@ -98,7 +101,8 @@ React UI -> API -> workflows (orchestrator) -> Celery -> agent registry -> requi
   - Agent tasks create an `agent_executions` row (with the task's `agent`) and queue the existing `agents.run_analysis` task, which uses the registry.
   - When an agent task succeeds, its gate becomes `waiting_approval`, and so does the workflow.
 - **Approving the gate's design version** marks the gate succeeded and calls `advance`. Rejecting it cancels the workflow.
-- **Retries:** a failed agent task is retried automatically up to `max_attempts` (2) when its error is temporary (timeout, rate limit, provider unavailable). Otherwise the workflow fails with that task's readable error.
+- **Retries:** a failed agent task is retried automatically up to `max_attempts` (2) when its error is temporary (timeout, rate limit, provider unavailable), each time with a new execution. Otherwise (and for a step whose worker died) the workflow fails with that task's readable error.
+- **Rejection** cancels the workflow and marks the rejected step; resuming runs that step again with `fresh: true`, so a new draft is made.
 - **Resume** re-queues failed, cancelled and interrupted tasks; tasks that succeeded aren't run again. **Cancel** cancels the running execution and the workflow.
 - **Execution log:** the workflow's tasks and their executions (steps, errors, usage), plus audit entries (`workflow.*`, `design.*`).
 - **Decision:** our own orchestrator, with its state in PostgreSQL, rather than one LangGraph graph per workflow. It's easy to inspect, resume and audit, and each agent keeps its own small graph.

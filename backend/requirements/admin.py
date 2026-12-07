@@ -23,7 +23,7 @@ class ProjectRequirementAdmin(admin.ModelAdmin):
 
 @admin.register(Approval)
 class ApprovalAdmin(admin.ModelAdmin):
-    list_display = ("version", "user", "decision", "created_at")
+    list_display = ("kind", "requirement_version", "user", "decision", "created_at")
 
 
 @admin.register(SrsDocument)

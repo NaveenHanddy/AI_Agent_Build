@@ -327,7 +327,8 @@ def approve_version(version: RequirementVersion, user, comment: str = "") -> Req
         locked.status = RequirementVersion.Status.APPROVED
         locked.save(update_fields=["status", "updated_at"])
         Approval.objects.create(
-            version=locked, user=user, decision=Approval.Decision.APPROVED, comment=comment.strip()
+            kind=Approval.Kind.REQUIREMENT, requirement_version=locked, user=user,
+            decision=Approval.Decision.APPROVED, comment=comment.strip(),
         )
         SrsDocument.objects.create(version=locked, markdown=build_srs(locked))
         record_requirement_approval(locked, user)

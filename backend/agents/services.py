@@ -37,6 +37,17 @@ def _enqueue(execution_id: int) -> None:
     transaction.on_commit(lambda: run_analysis.delay(execution_id))
 
 
+def _check_no_running_workflow(project: Project) -> None:
+    from workflows.services import RUNNING, active_workflow
+
+    if active_workflow(project.id, RUNNING):
+        raise AnalysisError("A design workflow is running in this project. Wait for it to finish.", 409)
+
+
+def _in_workflow(execution: AgentExecution) -> bool:
+    return execution.workflow_tasks.exists()
+
+
 def _check_no_active_run(project: Project, exclude_id: Optional[int] = None) -> None:
     active = AgentExecution.objects.filter(project=project, status__in=ACTIVE)
     if exclude_id is not None:
@@ -60,6 +71,7 @@ def start_analysis(
             message = "Requirement input not found." if source_input_id else "Submit requirement text first."
             raise AnalysisError(message, 404 if source_input_id else 422)
         _check_no_active_run(project)
+        _check_no_running_workflow(project)
         execution = AgentExecution.objects.create(
             project=project,
             agent=REQUIREMENT_ANALYSIS,
@@ -85,10 +97,14 @@ def cancel_analysis(execution: AgentExecution, user=None) -> AgentExecution:
         locked.finished_at = now
         locked.save(update_fields=["status", "finished_at", "updated_at"])
         record_for_project_id("analysis.cancelled", locked.project_id, user=user, run_id=locked.id, step=locked.step)
+        from workflows.services import on_execution_finished
+
+        on_execution_finished(locked)
     return locked
 
 
-def resume_analysis(execution: AgentExecution, user=None) -> AgentExecution:
+def resume_analysis(execution: AgentExecution, user=None, from_workflow: bool = False) -> AgentExecution:
+    """Resume a run. A step of a workflow is resumed only through its workflow."""
     with transaction.atomic():
         Project.objects.select_for_update().get(pk=execution.project_id)
         locked = AgentExecution.objects.select_for_update().get(pk=execution.pk)
@@ -97,6 +113,10 @@ def resume_analysis(execution: AgentExecution, user=None) -> AgentExecution:
             raise AnalysisError(f"A {locked.status} analysis cannot be resumed.", 409)
         if locked.project.status == Project.Status.ARCHIVED:
             raise AnalysisError("Archived projects cannot be analysed.", 409)
+        if not from_workflow:
+            if _in_workflow(locked):
+                raise AnalysisError("This run is a step of a workflow. Resume the workflow instead.", 409)
+            _check_no_running_workflow(locked.project)
         _check_no_active_run(locked.project, exclude_id=locked.pk)
         record_for_project_id(
             "analysis.resumed", locked.project_id, user=user,

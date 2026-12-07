@@ -9,6 +9,8 @@ from typing import Callable, Optional
 from agents.models import AgentExecution
 
 REQUIREMENT_ANALYSIS = "requirement_analysis"
+ARCHITECTURE_DESIGN = "architecture_design"  # Task 20.
+DATABASE_DESIGN = "database_design"  # Task 21.
 
 Runner = Callable[[AgentExecution], AgentExecution]
 

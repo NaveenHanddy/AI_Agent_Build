@@ -291,7 +291,9 @@ def test_approve_records_approval_and_freezes_srs(api_for, draft, owner):
     assert body["approval"]["user"] == {"id": owner.id, "username": "olivia"}
     assert (body["approval"]["decision"], body["approval"]["comment"]) == ("approved", "Looks right.")
     approval = Approval.objects.get()
-    assert (approval.version, approval.user, approval.decision) == (draft, owner, "approved")
+    assert (approval.kind, approval.requirement_version, approval.user, approval.decision) == (
+        "requirement", draft, owner, "approved"
+    )
     srs = SrsDocument.objects.get(version=draft)
     assert "Approved by olivia" in srs.markdown
     assert "Looks right." in srs.markdown

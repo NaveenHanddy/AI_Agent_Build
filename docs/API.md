@@ -12,6 +12,8 @@ Stage 1 endpoints are built. Stage 2 endpoints (end of this file) are planned; e
 | POST /projects/{id}/requirements | Submit raw text |
 | POST /projects/{id}/analyses | Start analysis, returns run id |
 | GET, POST /projects/{id}/context; PATCH, DELETE /context/{id} | Project context |
+| POST, GET /projects/{id}/workflows; GET /workflows/{id}; POST /workflows/{id}/cancel, /resume | Design workflows |
+| GET /projects/{id}/approvals | Approval history |
 | GET /analyses/{id} | Status and errors |
 | POST /analyses/{id}/cancel | Cancel |
 | GET /projects/{id}/versions | Version list |
@@ -121,6 +123,20 @@ Run: `{"id", "project_id", "status", "step", "error", "source_input_id", "versio
 
 Entry: `{"id", "project_id", "kind", "title", "content", "active", "source_requirement_version_id", "created_by", "created_at", "updated_at"}`. Kinds: `requirements` (written when a requirement version is approved; it replaces the previous one), `architecture_decision` (from approved architectures, task 20), `standard`, `technology`.
 
+## Workflows and approvals (task 19)
+| Endpoint | Role | Body | Success | Errors |
+|---|---|---|---|---|
+| POST /projects/{id}/workflows | editor | `{template: "design", requirement_version_id}` | 202 workflow run (`pending`); the orchestrator runs it in the worker | 403, 404 (project, or a version of another project), 409 (archived; a workflow pending, running or waiting for approval; an analysis in progress; the version isn't the latest approved), 422 (other template) |
+| GET /projects/{id}/workflows | viewer | none | 200 runs with their tasks, newest first (at most 50) | 404 |
+| GET /workflows/{id} | viewer | none | 200 the run with its tasks (the execution log). Reading an active run also notices a step whose worker died | 404 |
+| POST /workflows/{id}/cancel | editor | none | 200 run (`cancelled`); the running step's agent run is cancelled | 403, 404, 409 (not pending, running or waiting) |
+| POST /workflows/{id}/resume | editor | none | 202 run (`running`): failed and cancelled steps run again (an agent step continues its saved run; a rejected step runs fresh); steps that succeeded are kept | 403, 404, 409 (not failed or cancelled; another workflow or an analysis active; archived) |
+| GET /projects/{id}/approvals | viewer | none | 200 `[{id, kind, decision, comment, user, created_at, subject_id, subject_number}]`, newest first, every kind | 404 |
+
+Workflow: `{"id", "project_id", "template", "status", "input", "error", "created_by", "created_at", "started_at", "finished_at", "tasks"}`. Statuses: pending, running, waiting_approval, succeeded, failed, cancelled.
+Task: `{"key", "kind" (agent, approval_gate), "agent", "depends_on", "status" (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), "attempts", "max_attempts", "error", "output" (e.g. `{design_version_id}`), "execution": {id, status, step, error, model, prompt_version, input_hash, started_at, finished_at, model_calls, input_tokens, output_tokens} or null}`.
+Gates are decided by approving or rejecting the design version they wait on (tasks 20 and 21). While a workflow is pending or running, POST /projects/{id}/analyses returns 409; an agent run that belongs to a workflow is resumed only through the workflow (409 from /analyses/{id}/resume).
+
 ## Activity (audit log)
 | Endpoint | Role | Body | Success | Errors |
 |---|---|---|---|---|
@@ -133,12 +149,6 @@ Same rules as Stage 1: session and CSRF, the error shape, 404 for projects the u
 
 | Endpoint | Role | Task | Purpose |
 |---|---|---|---|
-| POST /projects/{id}/workflows | editor | 19 | `{template: "design", requirement_version_id}` returns 202 with the workflow run. 409 if one is active or the requirement version isn't the latest approved. |
-| GET /projects/{id}/workflows | viewer | 19 | List runs, newest first |
-| GET /workflows/{id} | viewer | 19 | The run with its tasks, their statuses, errors, and the design version each one produced |
-| POST /workflows/{id}/cancel | editor | 19 | 200 |
-| POST /workflows/{id}/resume | editor | 19 | 202; failed, cancelled or interrupted tasks run again |
-| GET /projects/{id}/approvals | viewer | 19 | Approval history of every kind |
 | GET /projects/{id}/designs?kind= | viewer | 20, 21 | Design versions, newest first |
 | GET, PATCH /designs/{id} | viewer, editor | 20, 21 | Read; edit (the same rules as PATCH /versions/{id}: 200 in place, 201 new draft, 409 on a stale `updated_at`) |
 | POST /designs/{id}/approve, /designs/{id}/reject | owner | 19–21 | `{comment}`; approving releases the workflow gate, rejecting cancels the workflow |

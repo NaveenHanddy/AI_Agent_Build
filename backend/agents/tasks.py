@@ -23,8 +23,12 @@ def run_analysis(execution_id: int) -> None:
     runner = get_runner(execution.agent)
     if runner is None:
         _fail_unknown_agent(execution)
-        return
-    runner(execution)
+    else:
+        runner(execution)
+    # A step of a workflow: the orchestrator takes in the result (workflows.services.advance).
+    from workflows.services import on_execution_finished
+
+    on_execution_finished(execution)
 
 
 def _fail_unknown_agent(execution: AgentExecution) -> None:

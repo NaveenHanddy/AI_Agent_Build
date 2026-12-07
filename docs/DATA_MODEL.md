@@ -15,7 +15,7 @@ All tables have id, created_at, updated_at.
 | ai_model_config | provider (a name in `settings.MODEL_PROVIDERS`: openai, anthropic, gemini, groq or a custom one), model, purpose, active (at most one active row per purpose) |
 | ai_model_usage | execution or eval_run (exactly one; database check), provider, model, purpose, input_tokens, output_tokens, duration_ms, status (success, error), error_code; one row per model call, failures included |
 | agent_eval_runs | agent, prompt_version, provider, model, started_by (operating-system user), status (running, finished, failed), cases_total, cases_passed, checks_total, checks_passed, results (JSON: per case, its attempts, tokens and each check's name, result and detail), input_tokens, output_tokens, finished_at; not tied to a project (docs/TESTING.md) |
-| approvals | version, user, decision (approved; rejected is reserved), comment |
+| approvals | kind (requirement, architecture, database), requirement_version (task 20 adds design_version), user, decision (approved, rejected), comment; a database check requires the subject that matches `kind` (task 19) |
 | audit_logs | user (null for system events and failed logins), project (null for account events), action, details (JSON); rows are only added, never changed |
 
 ## Rules
@@ -44,6 +44,12 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 | analysis.succeeded | none (worker) | `run_id`, `step`, `version_id` |
 | analysis.failed, analysis.interrupted | none (worker) | `run_id`, `step` (the readable error stays on the run) |
 | version.edited, version.approved | actor | `version_id`, `number` |
+| workflow.started | actor | `workflow_id`, `template`, `requirement_version_id` |
+| workflow.waiting_approval | none (worker) | `workflow_id`, `task` |
+| workflow.gate_approved, workflow.gate_rejected | owner | `workflow_id`, `task` |
+| workflow.task_retried | none (worker) | `workflow_id`, `task`, `attempt` |
+| workflow.succeeded, workflow.failed | none (worker) | `workflow_id`, `task` (failed only; the readable error stays on the run) |
+| workflow.cancelled, workflow.resumed | actor (none when a step was cancelled) | `workflow_id`, `task` (when a step was cancelled) |
 | context.added, context.updated, context.deactivated | actor | `entry_id`, `kind`, `fields` (changed field names; not for added) |
 | version.exported | actor | `version_id`, `number`, `format` (docx or pdf), `draft` |
 | version.draft_created | actor | `version_id`, `number`, `based_on_number` (an edit of an approved version) |
@@ -55,16 +61,16 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 | requirement_files | 16 (built) | project, uploaded_by, original_name (display only, never used as a path), content_type (detected from the bytes), size_bytes, sha256, storage_path (generated: `<project_id>/<uuid>` under `MEDIA_ROOT`), characters, extracted_input (the project_requirements row holding its text). Only files whose text was extracted are stored: a rejected upload leaves no row and no file, only an audit entry. |
 | project_context | 18 (built) | project, kind (requirements, architecture_decision, standard, technology), title (≤ 200), content (≤ 20,000), source_requirement_version (null for entries people write; task 20 adds source_design_version), active, created_by. At most 200 active entries per project. |
 | agent_executions (new field) | 18 (built) | input_hash: sha256 of the agent's assembled input (source version ids, context, prompt version, model) |
-| workflow_runs | 19 | project, template (`design`, `design_update`), status (pending, running, waiting_approval, succeeded, failed, cancelled), input (JSON: requirement_version_id, and for `design_update` the changed codes), created_by, started_at, finished_at, error |
-| agent_tasks | 19 | workflow_run, key (unique per run, e.g. `architecture`), kind (agent, approval_gate), agent (registry name; blank for gates), depends_on (list of keys), status (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), attempts, max_attempts (default 2), execution (latest agent_executions row), output (JSON: design_version_id), error |
+| workflow_runs | 19 (built) | project, template (`design`, `design_update`), status (pending, running, waiting_approval, succeeded, failed, cancelled), input (JSON: requirement_version_id, and for `design_update` the changed codes), created_by, started_at, finished_at, error |
+| agent_tasks | 19 (built) | workflow_run, key (unique per run, e.g. `architecture`), kind (agent, approval_gate), agent (registry name; blank for gates), depends_on (list of keys), position, status (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), attempts, max_attempts (default 2), execution (latest agent_executions row), output (JSON: design_version_id), error |
 | design_versions | 20, 21 | project, kind (architecture, database), number (1, 2, ... per project and kind), status (draft, approved), based_on (same kind), requirement_version (the approved one it was made from), architecture_version (for kind database: the approved architecture used), content (JSON, validated by the kind's schema in docs/DESIGN_AGENTS.md), stale_sections (JSON: section id, reason, requirement codes), execution (the run that produced it; null for an edit), created_by |
-| approvals (changed) | 19 | kind (requirement, architecture, database), decision (approved, rejected), comment, user, and exactly one subject: requirement_version or design_version. Stage 1 rows become kind `requirement`. |
+| approvals (changed) | 19 (built; design_version in 20) | kind (requirement, architecture, database), decision (approved, rejected), comment, user, and exactly one subject: requirement_version or design_version. Stage 1 rows became kind `requirement` (migration `requirements.0005`, a rename that keeps them). |
 
 ## Stage 2 rules (planned)
 - **Design versions** follow the requirement-version rules: an approved one is read-only, editing it creates a new draft based on it, and a draft is edited in place. Section ids (CMP-, INT-, INF-, DEC-, ENT-, TBL-) are assigned by the application, kept across versions and never reused.
 - **Approval scope.** A design version is approved only if its requirement version (and, for a database design, its architecture version) is still the latest approved one. Otherwise it's stale and must be updated first (task 22).
 - **Approvals table check:** `approvals` has a database check that exactly one subject is set and that it matches `kind`. Only the project owner approves or rejects. Rejecting a design version cancels the workflow that is waiting on it.
-- **Workflows:** one workflow run per project may be pending, running or waiting for approval. An analysis run (Stage 1) and a workflow may not run at the same time.
+- **Workflows:** one workflow run per project may be pending, running or waiting for approval (a partial unique index). An analysis may not start while a workflow is pending or running, and a workflow may not start while an analysis is active; an analysis may run while a workflow waits for approval.
 - **Measurable NFRs (AR-10):** an analysis with prompt v2 must give every active non_functional item a metric and a target. Older versions stay valid. An NFR without a target is shown as "needs a target", and the version can't be approved until every active NFR has one.
 - **Project context** is written automatically when a requirement or design version is approved (its summary and decisions), and by editors (standards, technology). Editing a context entry never changes the version it came from.
 - **Uploads** are kept after extraction, and are deleted only with their project.

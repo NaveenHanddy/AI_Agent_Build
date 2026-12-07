@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "requirements",
     "audit",
     "context",
+    "workflows",
 ]
 
 MIDDLEWARE = [
