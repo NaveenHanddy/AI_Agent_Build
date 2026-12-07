@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "ai_models",
     "requirements",
     "audit",
+    "context",
 ]
 
 MIDDLEWARE = [

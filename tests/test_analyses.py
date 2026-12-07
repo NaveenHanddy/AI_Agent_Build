@@ -536,7 +536,8 @@ def test_project_usage_lists_runs_and_totals(api_for, fake_provider, config, pro
         first = start(api, project).json()["id"]
     fake_provider.add_text("bad", input_tokens=50, output_tokens=5).add_json(good_output(), input_tokens=60, output_tokens=30)
     with run_tasks():
-        second = start(api, project).json()["id"]
+        # The same input again: a fresh run calls the model instead of reusing the first result.
+        second = start(api, project, fresh=True).json()["id"]
 
     response = api_for(viewer).get(f"/api/projects/{project.id}/usage")
 

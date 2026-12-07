@@ -16,6 +16,7 @@
   - The extracted text becomes a requirement input and goes through the same masking and `<requirements>` data block as pasted text.
   - Files are stored as `MEDIA_ROOT/<project_id>/<uuid>` (mode 0600), never under the uploaded name, which is for display only and stripped of folders and control characters. A rejected file is never stored; the attempt is audited without its content.
   - Downloads go only through the API after a project access check, as attachments with `nosniff`, a sandboxing Content-Security-Policy and `no-store`. Markdown and text are always sent as `text/plain`.
+- **Project context (task 18):** every context query is filtered by project (tests check that one project's entries and versions never reach another project's agent input, and that a run is never reused across projects). Entries are written by editors and are data for agents, never instructions; they are masked before any model call (task 20).
 - **SRS exports (task 17):** built from the escaped SRS markdown by a parser that knows only headings, lists, paragraphs, bold and italic, so content can't add links, images or HTML. The PDF's HTML escapes every text run again and WeasyPrint is given a fetcher that refuses every URL (no network, no local files). Exports are attachments with `no-store` and a sandboxing Content-Security-Policy, and they are audited.
 - Reference checklist: OWASP Top 10 for Agentic Applications.
 

@@ -24,6 +24,12 @@ const ACTION_TEXT: Record<string, string> = {
   "version.edited": "edited a version",
   "version.draft_created": "created a new draft",
   "version.approved": "approved a version",
+  "version.exported": "exported the SRS",
+  "requirement.file_uploaded": "uploaded a requirement file",
+  "requirement.file_rejected": "upload refused",
+  "context.added": "added project context",
+  "context.updated": "edited project context",
+  "context.deactivated": "deactivated project context",
 };
 
 function describe(details: Record<string, unknown>): string {

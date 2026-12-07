@@ -1,8 +1,9 @@
 """LangGraph graph for the Requirement Analysis Agent (docs/REQUIREMENT_AGENT.md).
 
-check_input -> analyze -> validate -> save
-                  ^           |
-                  +-- once ---+  (invalid output: retry once with the errors)
+check_input -> reuse_check -> analyze -> validate -> save
+                     |            ^           |
+                     |            +-- once ---+  (invalid output: retry once with the errors)
+                     +-> END  (same input as an earlier succeeded run: its version is reused)
 
 Every node returns a partial state update. A node that sets `failure` ends the run.
 A resumed run starts at the first step its saved state has not completed (start_node).
@@ -24,6 +25,10 @@ from ai_models import service
 from ai_models.errors import ModelError, ModelOutputError
 from ai_models.models import PURPOSE_REQUIREMENT_ANALYSIS, AIModelUsage
 from agents.models import AgentExecution
+from agents.registry import REQUIREMENT_ANALYSIS
+from agents.requirement_agent.prompts import PROMPT_VERSION
+from context.services import find_reusable, input_hash
+from requirements.models import RequirementVersion
 from requirements.schemas import VersionData
 from requirements.services import RequirementError, create_version
 
@@ -38,6 +43,8 @@ class AnalysisState(TypedDict, total=False):
     output: Optional[dict]  # Last model output that passed the schema.
     errors: list[str]  # Problems with the last answer.
     version_id: Optional[int]
+    input_hash: str  # sha256 of the masked input, prompt version and model (task 18).
+    reused_from: Optional[int]  # The earlier run whose version this run reused.
     failure: Optional[str]  # Readable reason the run failed.
 
 
@@ -97,7 +104,24 @@ def build_graph(
                 for category, n in result.counts.items():
                     counts[category] = counts.get(category, 0) + n
             answers.append({"question_id": question.text, "answer": reply.text})
-        return {"text": masked.text, "answers": answers, "mask_counts": counts, "attempts": 0, "errors": []}
+        digest = input_hash({"text": masked.text, "answers": answers}, PROMPT_VERSION, execution.model)
+        AgentExecution.objects.filter(pk=execution.pk).update(input_hash=digest)
+        return {
+            "text": masked.text, "answers": answers, "mask_counts": counts, "attempts": 0, "errors": [],
+            "input_hash": digest,
+        }
+
+    @node("reuse_check")
+    def reuse_check(state):
+        """Unchanged input: point at the earlier run's version instead of calling the model,
+        unless the user asked for a fresh run."""
+        if execution.input.get("fresh"):
+            return {}
+        earlier = find_reusable(REQUIREMENT_ANALYSIS, execution.project_id, state["input_hash"], exclude_id=execution.pk)
+        version_id = (earlier.state or {}).get("version_id") if earlier else None
+        if not version_id or not RequirementVersion.objects.filter(pk=version_id, project_id=execution.project_id).exists():
+            return {}
+        return {"version_id": version_id, "reused_from": earlier.pk}
 
     @node("analyze")
     def analyze(state):
@@ -163,7 +187,10 @@ def build_graph(
         return {"version_id": version.id}
 
     def after_check(state):
-        return END if state.get("failure") else "analyze"
+        return END if state.get("failure") else "reuse_check"
+
+    def after_reuse(state):
+        return END if state.get("version_id") else "analyze"
 
     def after_analyze(state):
         return END if state.get("failure") else "validate"
@@ -182,12 +209,14 @@ def build_graph(
 
     graph = StateGraph(AnalysisState)
     graph.add_node("check_input", check_input)
+    graph.add_node("reuse_check", reuse_check)
     graph.add_node("analyze", analyze)
     graph.add_node("validate", validate)
     graph.add_node("save", save)
     graph.add_node("give_up", give_up)
     graph.add_conditional_edges(START, start_node, ["check_input", "analyze", "validate", END])
-    graph.add_conditional_edges("check_input", after_check, ["analyze", END])
+    graph.add_conditional_edges("check_input", after_check, ["reuse_check", END])
+    graph.add_conditional_edges("reuse_check", after_reuse, ["analyze", END])
     graph.add_conditional_edges("analyze", after_analyze, ["validate", END])
     graph.add_conditional_edges("validate", after_validate, ["save", "analyze", "give_up"])
     graph.add_edge("save", END)

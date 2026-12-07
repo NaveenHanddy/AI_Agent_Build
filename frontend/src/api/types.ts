@@ -131,6 +131,9 @@ export interface Analysis {
   error: string;
   source_input_id: number | null;
   version_id: number | null;
+  /** Set when the input was unchanged and an earlier run's version was reused (no model call). */
+  reused_from_run_id: number | null;
+  input_hash: string;
   model: string;
   prompt_version: string;
   created_by: UserRef | null;
@@ -140,6 +143,21 @@ export interface Analysis {
   model_calls: number;
   input_tokens: number;
   output_tokens: number;
+}
+
+export type ContextKind = "requirements" | "architecture_decision" | "standard" | "technology";
+
+export interface ContextEntry {
+  id: number;
+  project_id: number;
+  kind: ContextKind;
+  title: string;
+  content: string;
+  active: boolean;
+  source_requirement_version_id: number | null;
+  created_by: UserRef | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface UsageRun {

@@ -24,7 +24,10 @@ logger = logging.getLogger(__name__)
 Status = AgentExecution.Status
 
 # Keys of the graph state saved on the execution after every step. Only masked text is in it.
-SAVED_STATE_KEYS = ("text", "answers", "mask_counts", "attempts", "output", "errors", "version_id", "failure")
+SAVED_STATE_KEYS = (
+    "text", "answers", "mask_counts", "attempts", "output", "errors", "version_id", "input_hash", "reused_from",
+    "failure",
+)
 
 
 def _update_running(execution: AgentExecution, **fields) -> None:

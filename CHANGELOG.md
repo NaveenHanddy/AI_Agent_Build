@@ -5,6 +5,7 @@ Each finished stage is a release, tagged in git as `vN.0.0`. Fixes to a released
 ## Unreleased
 - Stage 2 (Design) task list: docs/TASKS.md, tasks 13–24.
 - Stage 2 design docs: DATA_MODEL, API, ARCHITECTURE and SECURITY (planned sections), and the new DESIGN_AGENTS.md.
+- Project context (FR-019): a Context tab with standards and technology choices; approved requirements are added automatically; `context.build_for` assembles each agent's input per project; runs record an `input_hash`, and an analysis of unchanged input reuses the earlier result ("Analyse again anyway" forces a fresh run). Migrations `context.0001_initial`, `agents.0005_agentexecution_input_hash`.
 - SRS export (FR-004): Word (DOCX) and PDF downloads of a version's SRS from the SRS tab; approved versions export their frozen SRS, drafts are marked DRAFT. New dependency `weasyprint` (needs Pango and HarfBuzz, see SETUP.md).
 - File input (AR-09): upload PDF, Word (DOCX), Markdown or text, such as an existing SRS, on the Requirements tab; its text becomes requirement input. Type detected from the bytes, 10 MB limit, files kept for download. New dependencies `pypdf` and `python-docx`; migration `requirements.0004_requirement_files`; nginx allows 11 MB on the upload path only.
 - Measurable non-functional requirements (AR-10): metric, target and unit on NFRs; prompt `requirement-analysis-v2` proposes inferred targets with a question; approval is blocked until every NFR has a target; targets in the editor and the SRS. Migration `requirements.0003_item_targets`.

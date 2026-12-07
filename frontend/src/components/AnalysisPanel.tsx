@@ -145,6 +145,22 @@ export function AnalysisPanel({ project }: { project: Project }) {
               Started {formatDate(run.started_at)} · {run.model_calls} model calls · {run.input_tokens + run.output_tokens}{" "}
               tokens
             </p>
+            {run.status === "succeeded" && run.reused_from_run_id && (
+              <p className="notice">
+                The input has not changed since run #{run.reused_from_run_id}, so its result was reused without
+                calling the model.{" "}
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="link-button"
+                    disabled={busy}
+                    onClick={() => void act(async () => setRun(await api.startAnalysis(project.id, [], true)))}
+                  >
+                    Analyse again anyway
+                  </button>
+                )}
+              </p>
+            )}
             {run.status === "succeeded" && run.version_id && (
               <p>
                 <Link to={`/versions/${run.version_id}`}>Review the draft →</Link>

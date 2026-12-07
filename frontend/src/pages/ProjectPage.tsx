@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api/endpoints";
 import { ActivityPanel } from "../components/ActivityPanel";
 import { AnalysisPanel } from "../components/AnalysisPanel";
+import { ContextPanel } from "../components/ContextPanel";
 import { Badge, ErrorMessage, Loading, STATUS_TONE } from "../components/common";
 import { MembersPanel } from "../components/MembersPanel";
 import { ProjectSettings } from "../components/ProjectSettings";
@@ -13,6 +14,7 @@ import { useLoad } from "../hooks/useLoad";
 const TABS = [
   ["requirements", "Requirements"],
   ["versions", "Versions"],
+  ["context", "Context"],
   ["members", "Members"],
   ["usage", "Usage"],
   ["settings", "Settings"],
@@ -56,6 +58,7 @@ export function ProjectPage() {
 
       {tab === "requirements" && <AnalysisPanel project={project} />}
       {tab === "versions" && <VersionHistory projectId={project.id} />}
+      {tab === "context" && <ContextPanel project={project} />}
       {tab === "members" && <MembersPanel project={project} />}
       {tab === "usage" && <UsagePanel projectId={project.id} />}
       {tab === "settings" && <ProjectSettings project={project} onSaved={setData} />}

@@ -47,7 +47,9 @@ def _check_no_active_run(project: Project, exclude_id: Optional[int] = None) -> 
             raise AnalysisError("This project already has an analysis in progress.", 409)
 
 
-def start_analysis(project: Project, user, source_input_id: Optional[int], answers: list[dict]) -> AgentExecution:
+def start_analysis(
+    project: Project, user, source_input_id: Optional[int], answers: list[dict], fresh: bool = False
+) -> AgentExecution:
     with transaction.atomic():
         project = Project.objects.select_for_update().get(pk=project.pk)
         if project.status == Project.Status.ARCHIVED:
@@ -62,7 +64,7 @@ def start_analysis(project: Project, user, source_input_id: Optional[int], answe
             project=project,
             agent=REQUIREMENT_ANALYSIS,
             created_by=user,
-            input={"source_input_id": source.id, "answers": answers},
+            input={"source_input_id": source.id, "answers": answers, "fresh": fresh},
         )
         record_for_project_id(
             "analysis.started", project.id, user=user,

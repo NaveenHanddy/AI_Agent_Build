@@ -38,6 +38,13 @@ class AgentExecution(TimeStampedModel):
     error = models.TextField(blank=True, default="")
     prompt_version = models.CharField(max_length=50, blank=True, default="")
     model = models.CharField(max_length=100, blank=True, default="")
+    input_hash = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="sha256 of the assembled input, prompt version and model (context.services.input_hash).",
+    )
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 

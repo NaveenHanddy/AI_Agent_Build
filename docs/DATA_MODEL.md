@@ -11,7 +11,7 @@ All tables have id, created_at, updated_at.
 | requirement_versions | project, number (1, 2, ... per project), source_input, based_on (the version an edit started from), status (draft, approved), content (JSON: overview, modules, dependencies, assumptions, clarification_questions; the requirements themselves are requirement_items), created_by |
 | requirement_items | version, position, code (FR-001), type, module, title, description, priority, source, status (active, removed), acceptance_criteria, metric, target, unit (measurable target of a non-functional item, AR-10; blank for other types and for older NFRs that still need one) |
 | srs_documents | version (one per version), markdown; saved when the version is approved |
-| agent_executions | project, agent (which agent; `requirement_analysis` in Stage 1), created_by (who started it), input, status (pending, running, succeeded, failed, cancelled, interrupted), step, state, error, prompt_version, model (provider/model), started_at, finished_at |
+| agent_executions | project, agent (which agent; `requirement_analysis` in Stage 1), created_by (who started it), input, status (pending, running, succeeded, failed, cancelled, interrupted), step, state, error, prompt_version, model (provider/model), input_hash (task 18: sha256 of the assembled input, prompt version and model; indexed), started_at, finished_at |
 | ai_model_config | provider (a name in `settings.MODEL_PROVIDERS`: openai, anthropic, gemini, groq or a custom one), model, purpose, active (at most one active row per purpose) |
 | ai_model_usage | execution or eval_run (exactly one; database check), provider, model, purpose, input_tokens, output_tokens, duration_ms, status (success, error), error_code; one row per model call, failures included |
 | agent_eval_runs | agent, prompt_version, provider, model, started_by (operating-system user), status (running, finished, failed), cases_total, cases_passed, checks_total, checks_passed, results (JSON: per case, its attempts, tokens and each check's name, result and detail), input_tokens, output_tokens, finished_at; not tied to a project (docs/TESTING.md) |
@@ -44,6 +44,7 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 | analysis.succeeded | none (worker) | `run_id`, `step`, `version_id` |
 | analysis.failed, analysis.interrupted | none (worker) | `run_id`, `step` (the readable error stays on the run) |
 | version.edited, version.approved | actor | `version_id`, `number` |
+| context.added, context.updated, context.deactivated | actor | `entry_id`, `kind`, `fields` (changed field names; not for added) |
 | version.exported | actor | `version_id`, `number`, `format` (docx or pdf), `draft` |
 | version.draft_created | actor | `version_id`, `number`, `based_on_number` (an edit of an approved version) |
 
@@ -52,8 +53,8 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 |---|---|---|
 | requirement_items (new fields) | 15 | metric, target, unit (blank except for non_functional) |
 | requirement_files | 16 (built) | project, uploaded_by, original_name (display only, never used as a path), content_type (detected from the bytes), size_bytes, sha256, storage_path (generated: `<project_id>/<uuid>` under `MEDIA_ROOT`), characters, extracted_input (the project_requirements row holding its text). Only files whose text was extracted are stored: a rejected upload leaves no row and no file, only an audit entry. |
-| project_context | 18 | project, kind (requirements, architecture_decision, standard, technology), title, content, source_requirement_version or source_design_version (null for entries people write), active, created_by |
-| agent_executions (new field) | 18 | input_hash: sha256 of the agent's assembled input (source version ids, context, prompt version, model) |
+| project_context | 18 (built) | project, kind (requirements, architecture_decision, standard, technology), title (≤ 200), content (≤ 20,000), source_requirement_version (null for entries people write; task 20 adds source_design_version), active, created_by. At most 200 active entries per project. |
+| agent_executions (new field) | 18 (built) | input_hash: sha256 of the agent's assembled input (source version ids, context, prompt version, model) |
 | workflow_runs | 19 | project, template (`design`, `design_update`), status (pending, running, waiting_approval, succeeded, failed, cancelled), input (JSON: requirement_version_id, and for `design_update` the changed codes), created_by, started_at, finished_at, error |
 | agent_tasks | 19 | workflow_run, key (unique per run, e.g. `architecture`), kind (agent, approval_gate), agent (registry name; blank for gates), depends_on (list of keys), status (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), attempts, max_attempts (default 2), execution (latest agent_executions row), output (JSON: design_version_id), error |
 | design_versions | 20, 21 | project, kind (architecture, database), number (1, 2, ... per project and kind), status (draft, approved), based_on (same kind), requirement_version (the approved one it was made from), architecture_version (for kind database: the approved architecture used), content (JSON, validated by the kind's schema in docs/DESIGN_AGENTS.md), stale_sections (JSON: section id, reason, requirement codes), execution (the run that produced it; null for an edit), created_by |

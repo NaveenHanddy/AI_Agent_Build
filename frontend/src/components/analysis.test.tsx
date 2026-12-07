@@ -10,6 +10,7 @@ const EMPTY_USAGE = { totals: { runs: 0, model_calls: 0, input_tokens: 0, output
 function run(overrides: Partial<Analysis> = {}): Analysis {
   return {
     id: 11, project_id: 7, status: "pending", step: "", error: "", source_input_id: 5, version_id: null,
+    reused_from_run_id: null, input_hash: "",
     model: "", prompt_version: "", created_by: { id: 1, username: "olivia" }, created_at: "2026-12-03T10:00:00Z",
     started_at: null, finished_at: null, model_calls: 0, input_tokens: 0, output_tokens: 0, ...overrides,
   };
@@ -69,6 +70,29 @@ describe("requirements and analysis", () => {
     const pollsSoFar = api.find("GET", "/analyses/11").length;
     await poll();
     expect(api.find("GET", "/analyses/11")).toHaveLength(pollsSoFar);
+  });
+
+  it("says when an unchanged input reused an earlier result and can analyse again", async () => {
+    const reused = run({ id: 12, status: "succeeded", step: "reuse_check", version_id: 30, reused_from_run_id: 11 });
+    const api = fakeApi({
+      ...base,
+      "POST /projects/7/analyses": (body: { fresh?: boolean }) => ({
+        status: 202,
+        body: body.fresh ? run({ id: 13, status: "succeeded", step: "save", version_id: 31 }) : reused,
+      }),
+    });
+    const { user } = renderApp("/projects/7");
+
+    await user.click(await screen.findByRole("button", { name: "Analyse latest text" }));
+    expect(await screen.findByText(/has not changed since run #11/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Analyse again anyway" }));
+    expect(await screen.findByText(/Run #13/)).toBeInTheDocument();
+    expect(screen.queryByText(/has not changed since/)).toBeNull();
+    expect(api.find("POST", "/projects/7/analyses").map((c) => c.body)).toEqual([
+      { answers: [] },
+      { answers: [], fresh: true },
+    ]);
   });
 
   it("shows the new draft's questions when the run finishes before start returns", async () => {

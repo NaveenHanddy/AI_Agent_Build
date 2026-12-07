@@ -11,6 +11,7 @@ Stage 1 endpoints are built. Stage 2 endpoints (end of this file) are planned; e
 | PATCH, DELETE /projects/{id}/members/{user_id} | Change role, remove member |
 | POST /projects/{id}/requirements | Submit raw text |
 | POST /projects/{id}/analyses | Start analysis, returns run id |
+| GET, POST /projects/{id}/context; PATCH, DELETE /context/{id} | Project context |
 | GET /analyses/{id} | Status and errors |
 | POST /analyses/{id}/cancel | Cancel |
 | GET /projects/{id}/versions | Version list |
@@ -102,13 +103,23 @@ Version responses (list and detail) also have `based_on_id` and `approval` (`{us
 ## Analyses and usage
 | Endpoint | Role | Body | Success | Errors |
 |---|---|---|---|---|
-| POST /projects/{id}/analyses | editor | `{source_input_id?, answers?: [{question_id, answer}]}`; default input is the latest submitted text | 202 run (`status: "pending"`) | 403, 404 (project or input), 409 (archived, or a run already pending or running), 422 (no text submitted yet, bad answers) |
+| POST /projects/{id}/analyses | editor | `{source_input_id?, answers?: [{question_id, answer}], fresh?: bool}`; default input is the latest submitted text. If an earlier succeeded run of this project had exactly the same input, prompt version and model, its version is reused without a model call, unless `fresh` is true (task 18) | 202 run (`status: "pending"`) | 403, 404 (project or input), 409 (archived, or a run already pending or running), 422 (no text submitted yet, bad answers) |
 | GET /analyses/{id} | viewer | none | 200 run | 404 |
 | POST /analyses/{id}/cancel | editor | none | 200 run (`cancelled`) | 403, 404, 409 (not pending or running) |
 | POST /analyses/{id}/resume | editor | none | 202 run (`pending`) | 403, 404, 409 (not failed, interrupted or cancelled; another run active; archived) |
 | GET /projects/{id}/usage | viewer | none | 200 `{totals: {runs, model_calls, input_tokens, output_tokens, duration_ms}, runs: [...]}`; latest 100 runs, newest first, each with its own token counts | 404 |
 
-Run: `{"id", "project_id", "status", "step", "error", "source_input_id", "version_id", "model", "prompt_version", "created_by", "created_at", "started_at", "finished_at", "model_calls", "input_tokens", "output_tokens"}`. Statuses: pending, running, succeeded, failed, cancelled, interrupted. Poll GET /analyses/{id} until the status is not pending or running; `version_id` is set when it succeeded and `error` is readable when it did not.
+Run: `{"id", "project_id", "status", "step", "error", "source_input_id", "version_id", "reused_from_run_id", "input_hash", "model", "prompt_version", "created_by", "created_at", "started_at", "finished_at", "model_calls", "input_tokens", "output_tokens"}`. Statuses: pending, running, succeeded, failed, cancelled, interrupted. Poll GET /analyses/{id} until the status is not pending or running; `version_id` is set when it succeeded and `error` is readable when it did not. `reused_from_run_id` names the earlier run whose version was reused (no model call); `input_hash` is the sha256 of the masked input, prompt version and model.
+
+## Project context (task 18)
+| Endpoint | Role | Body | Success | Errors |
+|---|---|---|---|---|
+| GET /projects/{id}/context?include_inactive= | viewer | none | 200 list of entries; active only unless `include_inactive=true` | 404 |
+| POST /projects/{id}/context | editor | `{kind: "standard" \| "technology", title (≤ 200), content (≤ 20,000)}` | 201 entry | 403, 404, 409 (archived), 422 (other kind, empty, too long, more than 200 active entries) |
+| PATCH /context/{id} | editor | `{title?, content?, active?}` | 200 entry. Changing an automatic entry never changes the version it came from | 403, 404, 409 (archived), 422 |
+| DELETE /context/{id} | editor | none | 200 entry with `active: false` (kept for history) | 403, 404, 409 (archived) |
+
+Entry: `{"id", "project_id", "kind", "title", "content", "active", "source_requirement_version_id", "created_by", "created_at", "updated_at"}`. Kinds: `requirements` (written when a requirement version is approved; it replaces the previous one), `architecture_decision` (from approved architectures, task 20), `standard`, `technology`.
 
 ## Activity (audit log)
 | Endpoint | Role | Body | Success | Errors |
@@ -122,8 +133,6 @@ Same rules as Stage 1: session and CSRF, the error shape, 404 for projects the u
 
 | Endpoint | Role | Task | Purpose |
 |---|---|---|---|
-| GET, POST /projects/{id}/context | viewer, editor | 18 | List and add context entries (standards, technology) |
-| PATCH, DELETE /context/{id} | editor | 18 | Change, deactivate |
 | POST /projects/{id}/workflows | editor | 19 | `{template: "design", requirement_version_id}` returns 202 with the workflow run. 409 if one is active or the requirement version isn't the latest approved. |
 | GET /projects/{id}/workflows | viewer | 19 | List runs, newest first |
 | GET /workflows/{id} | viewer | 19 | The run with its tasks, their statuses, errors, and the design version each one produced |

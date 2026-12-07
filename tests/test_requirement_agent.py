@@ -141,7 +141,7 @@ def test_steps_are_saved_as_the_run_progresses(fake_provider, config, project, o
 
     run_requirement_analysis(start(project, owner))
 
-    assert seen == ["check_input", "analyze", "validate", "save"]
+    assert seen == ["check_input", "reuse_check", "analyze", "validate", "save"]
 
 
 def test_prompt_contains_rules_and_wrapped_text(fake_provider, config, project, owner):

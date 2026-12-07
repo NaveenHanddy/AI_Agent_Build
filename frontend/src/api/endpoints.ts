@@ -2,6 +2,7 @@ import { ensureCsrf, request, send } from "./client";
 import type {
   Analysis,
   AuditPage,
+  ContextEntry,
   ItemInput,
   Member,
   Project,
@@ -57,14 +58,23 @@ export const api = {
   listRequirementFiles: (projectId: number) => request<RequirementFile[]>("GET", `/projects/${projectId}/requirement-files`),
   requirementFileUrl: (id: number) => `/api/requirement-files/${id}/download`,
   srsExportUrl: (versionId: number, format: "docx" | "pdf") => `/api/versions/${versionId}/export?format=${format}`,
-  startAnalysis: (projectId: number, answers: { question_id: string; answer: string }[] = []) =>
-    request<Analysis>("POST", `/projects/${projectId}/analyses`, { answers }),
+  startAnalysis: (projectId: number, answers: { question_id: string; answer: string }[] = [], fresh = false) =>
+    request<Analysis>("POST", `/projects/${projectId}/analyses`, fresh ? { answers, fresh } : { answers }),
   getAnalysis: (id: number) => request<Analysis>("GET", `/analyses/${id}`),
   cancelAnalysis: (id: number) => request<Analysis>("POST", `/analyses/${id}/cancel`),
   resumeAnalysis: (id: number) => request<Analysis>("POST", `/analyses/${id}/resume`),
   getUsage: (projectId: number) => request<Usage>("GET", `/projects/${projectId}/usage`),
   getAudit: (projectId: number, before?: number) =>
     request<AuditPage>("GET", `/projects/${projectId}/audit${before ? `?before=${before}` : ""}`),
+
+  // Project context (task 18).
+  listContext: (projectId: number, includeInactive = false) =>
+    request<ContextEntry[]>("GET", `/projects/${projectId}/context${includeInactive ? "?include_inactive=true" : ""}`),
+  addContext: (projectId: number, kind: "standard" | "technology", title: string, content: string) =>
+    request<ContextEntry>("POST", `/projects/${projectId}/context`, { kind, title, content }),
+  updateContext: (id: number, changes: Partial<Pick<ContextEntry, "title" | "content" | "active">>) =>
+    request<ContextEntry>("PATCH", `/context/${id}`, changes),
+  deactivateContext: (id: number) => request<ContextEntry>("DELETE", `/context/${id}`),
 
   // Versions.
   listVersions: (projectId: number) => request<VersionSummary[]>("GET", `/projects/${projectId}/versions`),

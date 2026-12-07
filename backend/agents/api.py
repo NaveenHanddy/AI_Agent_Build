@@ -36,6 +36,7 @@ class AnswerIn(Schema):
 class AnalysisIn(Schema):
     source_input_id: Optional[int] = Field(default=None, description="Defaults to the latest submitted text.")
     answers: list[AnswerIn] = Field(default_factory=list, max_length=100)
+    fresh: bool = Field(default=False, description="Call the model even if the same input was analysed before.")
 
 
 class AnalysisOut(Schema):
@@ -46,6 +47,8 @@ class AnalysisOut(Schema):
     error: str
     source_input_id: Optional[int]
     version_id: Optional[int]
+    reused_from_run_id: Optional[int]
+    input_hash: str
     model: str
     prompt_version: str
     created_by: Optional[UserRef]
@@ -108,6 +111,8 @@ def _analysis_out(execution: AgentExecution) -> dict:
         "error": execution.error,
         "source_input_id": execution.input.get("source_input_id"),
         "version_id": (execution.state or {}).get("version_id"),
+        "reused_from_run_id": (execution.state or {}).get("reused_from"),
+        "input_hash": execution.input_hash,
         "model": execution.model,
         "prompt_version": execution.prompt_version,
         "created_by": execution.created_by,
@@ -132,7 +137,7 @@ def create_analysis(request, project_id: int, data: AnalysisIn):
     """Start an analysis (owner or editor). Poll GET /analyses/{id} for its status."""
     membership = get_membership(request.auth, project_id, Role.EDITOR)
     answers = [a.model_dump() for a in data.answers]
-    execution = _run(start_analysis, membership.project, request.auth, data.source_input_id, answers)
+    execution = _run(start_analysis, membership.project, request.auth, data.source_input_id, answers, data.fresh)
     execution.refresh_from_db()
     return Status(202, _analysis_out(execution))
 
