@@ -1,5 +1,5 @@
 # Data model
-Stage 1 tables are built. Stage 2 tables (below) are the design for tasks 15–22; each task builds its own, and may adjust details in its plan.
+Stage 1 tables are built. Stage 2 tables are built. Stage 3 tables (below) are the design for tasks 27–53; each task builds its own, and may adjust details in its plan.
 All tables have id, created_at, updated_at.
 
 | Table | Key fields |
@@ -80,5 +80,39 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 - **Uploads** are kept after extraction, and are deleted only with their project.
 - **Exports** (DOCX, PDF) are built when requested from the frozen SRS and not stored.
 
+## Stage 3 tables (planned)
+The design for tasks 27–53 (docs/TASKS.md); each task builds its own tables and may adjust details in its plan.
+
+| Table | Task | Key fields |
+|---|---|---|
+| projects (new fields) | 27, 28, 38 | mode (`test_existing`; `build_new` later), code_to_cloud (default false; owner only), major_change_files (default 10), major_change_lines (default 300), token_budget_monthly (default from the environment; 0 means no model calls) |
+| approvals (changed) | 27 | kind adds `code_change`, `test_change`, `push`, `migration`, `destructive`, `fix_limit`; the subject is exactly one of requirement_version, design_version, change_set, push_request or fix_limit (database check, existing rows kept) |
+| agent_executions (new fields) | 28 | skills (JSON: `[{name, version}]`, such as the stack profile and agent instructions, AR-07), commit_sha; the input hash includes both |
+| workflow_runs (changed) | 27, 35 | template adds `test_existing`; input holds workspace_id, commit_sha and whether a push is wanted |
+| agent_tasks (changed) | 35, 46 | kind adds `system`; group (repeating group name, blank otherwise), attempt (1, 2, 3), subject (JSON `{type, id}` for gates) |
+| workspaces | 30, 31 | project (one per project), kind (`git`, `local_folder`), source (GitHub URL, or the folder path for display), default_branch, protected_branches (list), head_sha, size_bytes, file_count, status (connecting, ready, failed, deleted), error, stack_profile, stack_profile_version, overrides (JSON: commands or image set by a person), created_by |
+| git_credentials | 32 | workspace, token_encrypted, scopes_note, expires_at, created_by; the token is never returned by the API or logged |
+| sandbox_runs | 29 | execution or agent_task, image, command_name, argv (JSON, no secrets), network (bool), limits (JSON), exit_code, timed_out, duration_ms, stdout_excerpt, stderr_excerpt (capped and masked) |
+| test_runs | 35 | workspace, commit_sha, kind (`baseline`, `retest`, `final`), workflow_run, status, totals (passed, failed, errors, skipped), duration_ms |
+| test_results | 35 | test_run, name, file, status (passed, failed, error, skipped), duration_ms, message_excerpt (masked) |
+| scan_findings | 36 | workflow_run, commit_sha, tool (`trivy`, `gitleaks`, `semgrep`, a linter name), kind (`vulnerability`, `licence`, `secret`, `code`, `lint`), severity, location (package or file and line), rule, detail (a secret finding never stores the secret) |
+| defects | 42 | project, workflow_run, title, status (open, fixed, given_up, accepted), root_cause, affected_files (list), failing_tests (list), attempts, requirement_codes |
+| change_sets | 44 | workspace, workflow_run, defect (null for test changes), kind (`fix`, `test_change`), branch, base_sha, head_sha, files_changed, lines_changed, protection_result (JSON), gate_reasons (list: major, dependency, ci, build, config, migration, destructive), reason, status (proposed, approved, rejected, kept) |
+| push_requests | 32 | workspace, branch, head_sha, status (waiting, approved, rejected, pushed, failed), pushed_at, error |
+| fix_limits | 45 | defect, workflow_run, attempts, decision (blank, accept, retry, stop) |
+| tool_calls | 39 | execution, step, tool, arguments (JSON without file contents), allowed, result_size, duration_ms |
+| reports | 35, 47 | project, workflow_run, kind (`baseline`, `before_after`, `final`), markdown |
+| trace_links | 47 | project, requirement_code, target_type (`file`, `commit`, `test`, `defect`), target |
+| code_chunks | 48 | workspace, commit_sha, path, symbol, start_line, end_line, text, search_vector (PostgreSQL full-text, indexed) |
+
+## Stage 3 rules (planned)
+- **Isolation:** every new table is reached through its project, and every query is filtered by the user's project access. Workspace paths are generated from ids, never from names or URLs.
+- **The workspace is never written by a baseline:** installs run on a throwaway copy; change sets live on platform branches.
+- **Change sets** are kept only when protection passed and any needed gate was approved. A test change is always its own change set with a reason.
+- **Fix attempts:** at most 3 per defect, then a fix-limit decision by a person.
+- **Token budgets:** model calls for a workflow run and for the project in the current month are summed from `ai_model_usage`; a call that would exceed either stops the step with a readable message.
+- **Retention:** workspaces stay until the project is archived or the owner deletes them; temporary run directories are removed after 7 days; results, reports and findings stay with the project.
+- **Audit actions (planned):** `workspace.connected`, `workspace.deleted`, `workspace.override_set`; `git.branch_created`, `git.push_requested`, `git.pushed`, `git.push_refused` (with the rule that refused it); `credential.added`, `credential.removed` (never the token); `project.code_to_cloud_changed` (`from`, `to`); `project.budget_changed`; `sandbox.timed_out`; `change.proposed`, `change.rejected_by_test_protection`, `change.approved`, `change.rejected`; `fix.limit_reached`, `fix.limit_decided`; `report.created`. Details hold ids, names and counts only: never code, diffs, logs, tokens or model output.
+
 ## Later stages
-Permissions, repositories, defects, skills, agent-skill links, tools, test cases and results, reviews, security reports, deployments.
+Permissions, skills as editable records and agent-skill links, reviews, security reports, deployments, pgvector embeddings for code_chunks.

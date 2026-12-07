@@ -1,5 +1,5 @@
 # Architecture
-Stage 1 is built. "Stage 2 (planned)" at the end is the design for tasks 14–23.
+Stages 1 and 2 are built ("Stage 2 (planned)" keeps its original title; its parts are marked built). "Stage 3 (planned)" at the end is the design for tasks 27–53.
 
 React UI -> Django Ninja API -> Celery task (Redis) -> LangGraph requirement graph -> model interface -> OpenAI
                       \-> PostgreSQL
@@ -136,3 +136,72 @@ React UI -> API -> workflows (orchestrator) -> Celery -> agent registry -> requi
 - **Storage:** uploads go to `DJANGO_MEDIA_ROOT` (default `<repo>/media/`, ignored by git). It's outside the web root, nginx doesn't serve it, and files are downloaded only through the API after a project access check.
 - **Extraction:** text is extracted with `pypdf` (PDF) and `python-docx` (DOCX), or decoded as UTF-8 (Markdown, text). The type is detected from the file's bytes. Nothing in a file is executed, and its text is untrusted data.
 - **Exports:** the SRS markdown (frozen for approved versions, rendered now for drafts) is read by a small parser for the subset `requirements/srs.py` writes: headings, bullets, numbered items, paragraphs, bold and italic. Everything else stays literal text. DOCX is built from it with `python-docx`. PDF is built with WeasyPrint from HTML in which every text run is escaped again, with inline CSS, no base URL and a URL fetcher that refuses every URL.
+
+## Stage 3 (planned)
+The design for tasks 27–53 (docs/TASKS.md, SRS 16.5). Each task may adjust details in its plan. Stage 3 covers existing projects (mode `test_existing`); `build_new` is a later stage.
+
+```
+React UI -> API -> workflows (orchestrator) -> Celery queues: default | sandbox
+                                                 -> agent registry -> agent loop -> tool layer -> sandbox (rootless Docker)
+                                                                                         \-> workspace (copy of the code, Git)
+                                    \-> PostgreSQL (workspaces, runs, results, findings, defects, change sets, reports, index)
+```
+
+### Changes to what Stage 2 built (tasks 27, 28)
+- **Approvals and gates:** an approval's subject is no longer only a requirement or design version. It can also be a change set, a push request or a fix-limit decision (kinds `code_change`, `test_change`, `push`, `migration`, `destructive`, `fix_limit`), with the database check rewritten so existing rows keep their meaning. A gate finds its subject through the step's output generically (`{subject_type, subject_id}`), replacing the design-version lookup in `waiting_gate_for`.
+- **Starting a workflow:** each template checks its own input. `design` and `design_update` keep their checks; `test_existing` needs a ready workspace instead of an approved requirement version.
+- **Limits per agent:** time limit, step limit and token budget come from the agent's registry entry (with the current settings as defaults), and "interrupted" uses the agent's own time limit. A **token budget per run** (all executions of one workflow run) and **per project** (per calendar month, an owner setting with a default from the environment) is checked before every model call. Reaching it fails the step with a readable message and is not retried.
+- **Masking** moves from `agents/requirement_agent/masking.py` to a shared module; the old import keeps working.
+- **Model purposes:** `repo_analysis`, `qa`, `defect_analysis`, `coding`, each falling back to the `requirement_analysis` model like the design agents.
+- **Executions** record `skills` (stack profile and agent instruction versions, AR-07) and `commit_sha`. The reuse hash includes both, so a result is never reused for different code or a different profile.
+
+### Sandbox (task 29, `backend/sandbox`)
+- One function runs one command: `run(workspace_dir, image, argv, mode, limits) -> SandboxResult(exit_code, duration, timed_out, stdout_excerpt, stderr_excerpt, artifacts)`. It builds a fixed `docker run` argument list and calls the `docker` CLI with `subprocess` (no shell, no Python Docker package).
+- Every container: rootless Docker; `--network none` (except mode `install`); `--read-only` root with a `tmpfs` for `/tmp`; non-root user; `--cap-drop ALL`; `--security-opt no-new-privileges`; `--pids-limit`, `--memory`, `--cpus`; an empty environment (only what the profile command names, never the platform's settings or `.env`); only the workspace (read-only or a run copy) is mounted; no Docker socket.
+- A timeout kills and removes the container. Logs are capped (for example 1 MB kept, masked before they are stored or shown to a model). Containers are labelled with the run id so a clean-up finds leftovers.
+- Long commands run as their own Celery tasks on the `sandbox` queue (concurrency set in SETUP.md), so a long test run never blocks design or analysis runs.
+- Tests use `FakeSandbox` (scripted results, records calls). Real Docker runs only in `pytest -m sandbox`, like the e2e marker.
+
+### Workspaces and Git (tasks 30–32, `backend/workspaces`)
+- `WORKSPACE_ROOT/<project_id>/repo` holds the project's code; `WORKSPACE_ROOT/<project_id>/runs/<run_id>` holds temporary copies (removed after 7 days, or when the run is cleaned up).
+- **Local folder:** only below `WORKSPACE_ALLOWED_ROOTS` (default `~/projects`), at most 500 MB and 50,000 files. The folder is copied, never changed in place; symlinks pointing outside the folder, device files and sockets are refused. If it is not a Git repository, the copy gets `git init` and a first commit so changes can be shown as diffs.
+- **GitHub URL:** https only, clone with a time and size limit, hooks off (`core.hooksPath` to an empty folder), no submodules, no LFS.
+- **Git rules (one module, `workspaces/git_rules.py`):** branches are created only as `ai/<run>-<n>`; commits only on such branches; never on the default branch or a configured protected branch; no force push, no rebase or reset of pushed commits; push only after an approved push request. Every Git command goes through this module, and tests check each rule.
+- **Credentials:** a fine-grained GitHub token per project, stored encrypted with a key from the environment; given to Git only for one push through an askpass helper and environment variable, never written into the remote URL, `.git/config`, logs, prompts or the sandbox.
+- Workspaces are kept until the project is archived; the owner can delete one at any time.
+
+### Stack profiles (tasks 33, 34, 52, `backend/stacks`)
+- A profile is a TOML file read with `tomllib`: `name`, `version`, `detect` (files that identify the stack, such as `manage.py`, `package.json`, `pom.xml`), `images`, commands by name (`install`, `build`, `test`, `lint`, `test_one`), `parsers` (such as `junit_xml`, `ruff`, `eslint`), `test_patterns` (test files, test functions, skip markers, test config files, coverage thresholds; used by test protection), `pitfalls` (short notes for agents), and `network` (only `install` may be true).
+- Agents never contain stack knowledge: they ask the profile for a command by name and get parsed results.
+- **Discovery** (no profile matches): build files are detected, and candidate commands are read from README and CI files (for example `.github/workflows/*.yml`) as untrusted text, then tried in the sandbox one by one. A person can save a command or an image override per project, and it is used before discovery.
+- Results are normalised from JUnit XML (parsed without entities or external references) and from linter output into test results and findings.
+
+### Baseline and scans (tasks 35, 36)
+- A new workflow step kind `system` runs deterministic code (no model) through the orchestrator, with the same status, retry, cancel and resume rules as agent steps.
+- **Baseline:** install runs on a throwaway writable copy (network allowed, no credentials); build, tests and lint then run offline on that copy. The real workspace is never written. Results are saved as test run `baseline` for the workspace's commit.
+- **Scans:** Trivy (vulnerabilities and licences, its database updated in a network-allowed step without credentials), Gitleaks (secrets), the profile's linters and our Semgrep rules (`backend/stacks/semgrep/`), all in the sandbox and offline. Findings are normalised and added to the baseline report.
+
+### Agents (tasks 38–45)
+- **Code privacy check:** every prompt that carries code, logs or test output passes through one function that refuses the call when the project's `code_to_cloud` is off, and otherwise applies code protection (docs/SECURITY.md). The step then fails readably: "This project does not allow source code to go to cloud models. The owner can change this in Settings."
+- **Agent loop:** the model never calls tools directly. It returns a schema-validated next action (`{tool, arguments, reason}`, or `finish` with the agent's output schema). The tool layer checks the agent's permissions, runs the tool, and returns an observation as a data block. It uses the existing `service.generate`, works the same on every provider, and keeps steps, tokens and time limited (AR-06).
+- **Tools:** `list_files`, `read_file`, `search` (the code index), `propose_patch` (a unified diff checked to apply cleanly, written only to a run copy), `run_command` (a profile command by name, never free text). Paths are confined to the workspace copy. Each call is logged in `tool_calls` without file contents.
+- **Agents in the registry:** `repo_analysis` (read-only: structure, stack, baseline failures, risks, test gaps), `qa` (adds test files only and runs them), `defect_analysis` (root cause, affected files, fix plan), `coding` (fixes as patches). Each has a Pydantic output schema, a prompt version and an `eval_set.py` (task 49).
+- **Test protection (task 43):** a code check on every diff, using the profile's `test_patterns`. It rejects deleted or renamed test files, removed test functions or assertions, new skip or xfail markers, loosened test configuration and lower coverage thresholds. A rejected diff goes back to the agent once as a problem; the Coding Agent may instead propose a test change as its own change set with a reason and its own gate.
+- **Change sets and gates:** every kept change is a change set (branch, base and head commit, diff stats, protection result). A gate is required when it exceeds the project's thresholds (default 10 files or 300 changed lines), touches dependency, CI, build or configuration files, adds a migration (detected by profile patterns) or is destructive (deletes files or data).
+
+### The `test_existing` workflow (tasks 35, 46)
+1. `baseline` (system)
+2. `scans` (system)
+3. `analysis` (agent `repo_analysis`)
+4. `qa` (agent)
+5. `fix_loop`, a bounded repeating group per defect: `defect_analysis` (agent), then `coding` (agent), then a change-set gate when needed, then `retest` (system). After 3 failed attempts on a defect, a `fix_limit` gate asks a person to accept, try again or stop.
+6. `push_approval` (gate, only when the owner asked for a push)
+7. `report` (system): the before/after comparison and the final report
+
+- **Repeating steps:** a template may declare a group that a step can repeat. The orchestrator adds the next attempt's tasks with an attempt number and a hard upper bound, so the run stays a finite list of `agent_tasks` that can be inspected, resumed and audited.
+- Steps 3–5 need a model, so they stop with the privacy message when `code_to_cloud` is off. Steps 1, 2 and 7 always run, so a project that forbids cloud still gets a baseline, scans and a report.
+
+### Reports, traceability and index (tasks 47, 48)
+- **Reports:** the baseline report, a before/after report per fix attempt, and the final report per run (summary, test results before and after, findings, defects, changes with their approvals, what is left to do). Stored as Markdown and exported as DOCX and PDF with the existing export code.
+- **Traceability (AR-03):** when the project has approved requirements, links from requirement codes to files, commits, tests and defects.
+- **Code index:** files are split into chunks (by symbol where the profile can tell, otherwise by lines), stored with a PostgreSQL full-text vector per project and commit, and reindexed when the commit changes. `context.build_for` adds source-code references. pgvector embeddings are a later step.

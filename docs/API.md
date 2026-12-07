@@ -1,5 +1,5 @@
 # API (prefix /api)
-Stage 1 endpoints are built. Stage 2 endpoints (end of this file) are planned; each task builds its own.
+Stage 1 and 2 endpoints are built. Stage 3 endpoints (end of this file) are planned; each task builds its own.
 | Method and path | Purpose |
 |---|---|
 | GET /auth/csrf | Set the CSRF cookie |
@@ -156,3 +156,27 @@ Design summary: `{"id", "project_id", "kind", "number", "status", "requirement_v
 | GET /projects/{id}/audit?before= | owner | none | 200 `{entries: [{id, action, user, details, created_at}], next_before}`; newest first, 100 per page; pass `before=<next_before>` for the next page (`next_before` is null on the last page) | 403 (editor, viewer), 404, 422 (`before` < 1) |
 
 Actions and their details are listed in docs/DATA_MODEL.md. Account events (register, login, logout) have no project and are visible only in the Django admin, which is read-only for audit logs.
+
+## Stage 3 (planned)
+The design for tasks 27–53 (docs/TASKS.md). Each task fixes the exact request and response shapes in its plan. Every endpoint checks project access (non-members get 404); roles as before: viewers read, editors start and cancel, only owners approve, change privacy, budgets and credentials, and delete workspaces.
+
+| Endpoint | Role | Purpose |
+|---|---|---|
+| PATCH /projects/{id} | owner for `code_to_cloud`, `token_budget_monthly`, `major_change_files`, `major_change_lines`; editor for `mode` | New project settings (task 27, 28, 38). Changing `code_to_cloud` is audited. |
+| POST /projects/{id}/workspace | editor | Connect `{kind: "git", url}` (GitHub https) or `{kind: "local_folder", path}` (below the allowed root, at most 500 MB and 50,000 files); 202, connecting runs in the worker (task 30, 31) |
+| GET /projects/{id}/workspace | viewer | Status, default branch, head commit, size, stack profile and version, overrides |
+| DELETE /projects/{id}/workspace | owner | Delete the workspace and its files |
+| PUT /projects/{id}/workspace/overrides | editor | A person's build or test command or Docker image for the stack (task 33) |
+| POST, DELETE /projects/{id}/workspace/credential | owner | Save or remove the GitHub token (write only: never returned); GET shows only whether one is set and its expiry (task 32) |
+| POST /projects/{id}/workflows | editor | Adds template `test_existing` `{push?: bool}`; 409 without a ready workspace (task 35, 46) |
+| GET /projects/{id}/test-runs; GET /test-runs/{id} | viewer | Test runs with totals; one run with its results (task 35) |
+| GET /projects/{id}/findings?kind=&tool=&run= | viewer | Scan and lint findings (task 36) |
+| GET /projects/{id}/defects; GET /defects/{id} | viewer | Defects with attempts and linked tests (task 42) |
+| GET /projects/{id}/change-sets; GET /change-sets/{id} | viewer | Change sets with their diff, protection result and gate reasons (task 44) |
+| POST /change-sets/{id}/approve, /reject | owner | Decide a change-set gate `{comment?}` (code change, test change, migration, destructive) |
+| GET /push-requests/{id}; POST /push-requests/{id}/approve, /reject | viewer; owner | Decide a push (task 32) |
+| POST /fix-limits/{id}/decide | owner | `{decision: "accept" \| "retry" \| "stop", comment?}` after 3 failed attempts (task 45) |
+| GET /projects/{id}/reports; GET /reports/{id}; GET /reports/{id}/export?format=docx\|pdf | viewer | Baseline, before/after and final reports (task 47) |
+| GET /projects/{id}/code-search?q= | viewer | Full-text search of the code index (task 48) |
+
+Approvals of the new kinds also appear in GET /projects/{id}/approvals, and the gates they decide in the workflow's tasks. Responses never include tokens, and diffs, logs and test messages are shown as untrusted text.

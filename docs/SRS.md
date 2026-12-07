@@ -1,6 +1,6 @@
 # SOFTWARE REQUIREMENTS SPECIFICATION (SRS)
 # AI SOFTWARE DEVELOPMENT PLATFORM
-### Version 1.1 (draft)
+### Version 1.2 (draft)
 
 ---
 
@@ -990,3 +990,41 @@ Where this section differs from earlier sections, this section applies.
 
 ## 16.4 Stage placement of added requirements
 Stage 1: AR-02, AR-05, AR-06, AR-07, AR-08. Stage 2: AR-01, AR-04, AR-09, AR-10. Stage 3: AR-03, AR-11, AR-12, AR-13. Stage 4: AR-14.
+
+# 16.5 Version 1.2 Amendments (Stage 3: build and test existing projects)
+
+Where this section differs from earlier sections, including 16.1 to 16.4, this section applies.
+
+## 16.5.1 Corrections
+- Stage 3 covers **existing projects**: the platform connects a project's code by Git URL (GitHub) or from a local folder, records a read-only baseline, then analyses, tests and fixes it, and ends every run with a final report.
+- Building **new** projects from approved designs (the `build_new` mode) moves out of Stage 3 to a later stage. When it is built, the Coding Agent also generates new code; this replaces the 16.1 statement that only the Frontend and Backend Agents create new code.
+- Agents are **language-neutral**. Knowledge of a language or framework (Docker images, build, test and lint commands, how to read results, known pitfalls) lives in versioned **stack profiles**, which are data, not agent code. Stage 3 ships a Django + React profile and, last, a Java (Maven) profile to prove the agents are language-neutral.
+- Without a local model (Ollama is Stage 5), **project code reaches a cloud model only when the project allows it** (AR-21, default no). Steps that need a model stop with a clear message until the owner allows it; steps without a model (baseline, scans, test protection, reports) still run.
+- The **3-attempt limit** in 16.1 applies per defect; a run also has a token budget (AR-26).
+- **FR-021:** Stage 3 clones, branches, commits, shows differences and pushes branches (after approval) to GitHub. Creating repositories and pull requests is not in Stage 3; pull request creation is a small task after Stage 3.
+- **FR-022** is met with rootless Docker on the machine that runs the platform.
+- **Stage 5** adds a local runner (a helper that executes on the user's machine), more stack profiles and Ollama.
+
+## 16.5.2 Added requirements
+| ID | Requirement |
+|---|---|
+| AR-15 | A project can have a workspace: an existing repository from a GitHub URL or a local folder (copied in, never changed in place). A project's mode is `test_existing` in Stage 3 (`build_new` later). Workspaces are isolated per project and kept until the project is archived or the owner deletes them. |
+| AR-16 | Agents are language-neutral. Docker images, install, build, test and lint commands, result parsing and known pitfalls come from versioned stack profiles. |
+| AR-17 | Before any change, a read-only baseline (install, build, tests, lint, scans) is recorded; every later result is compared with it. Installing dependencies happens on a throwaway copy, so the workspace stays clean. |
+| AR-18 | For a stack without a profile, the platform detects build files and tries commands found in README and CI files, inside the sandbox. A person can supply a build or test command or a Docker image instead. |
+| AR-19 | Agents act only through allowed tools, never a free shell, in a sandbox with no access to the host, no network (except installing dependencies, without credentials), CPU, memory, process and disk limits and timeouts. Refines AR-12 and FR-022. |
+| AR-20 | Git rules are enforced in code: work only on platform branches, never the default or a protected branch, no force push or history rewrite, and pushing needs owner approval. Git credentials are scoped and expiring (a fine-grained token for selected repositories, contents write only, at most 30 days), stored encrypted, and never shown to a model, log or prompt. |
+| AR-21 | Each project has a setting "may source code go to cloud models?", default no, changed only by the owner. Before any model call, code-specific protection applies: excluded files, secret scanning, and files with masked values are read-only for agents. |
+| AR-22 | Every fix is retested. After 3 failed attempts on a defect a person decides. Each run produces a before/after comparison and a final report. |
+| AR-23 | Source code is checked with the stack profile's linters and a small rule set (Semgrep) maintained in this repository; findings are in the report. Dependencies, vulnerabilities and licences are checked under AR-13, and secrets with a secret scanner. |
+| AR-24 | Repositories are indexed (full-text search first) so agents get relevant source-code references, as FR-019 requires. |
+| AR-25 | Automated tests are deterministic: the fake model provider, no real network, and Docker only in opt-in integration tests. |
+| AR-26 | Model use has a token budget per run and per project; reaching it stops the run with a clear message. |
+| AR-27 | A change that is large (thresholds per project, default more than 10 files or 300 changed lines), touches dependencies, CI, build or configuration files, adds a database migration or is destructive needs owner approval before it is kept. A change to existing tests is never part of a fix: it is proposed as its own change with its own reason and approval. |
+
+## 16.5.3 Build stages and placement (replaces the Stage 3 line of 16.3 and 16.4)
+- **Stage 3, build and test existing projects:** Docker sandbox and tools, workspaces and Git, stack profiles, read-only baseline and scans, Repository Analysis, QA, Defect Analysis and Coding Agents, fix loop, reports, code index, evaluation cases, screens.
+- **Stage 3 requirements:** AR-03 (requirements to code, tests and defects, when the project has approved requirements), AR-11, AR-12, AR-13, AR-15 to AR-27.
+- **Later stage:** `build_new` (new projects from approved designs).
+- **Stage 5 adds:** the local runner, more stack profiles, Ollama.
+

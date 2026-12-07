@@ -1,8 +1,8 @@
 # AI Software Development Platform
 
-Multi-agent platform that turns software requirements into software. **We are building Stage 2 (Design)**, on top of the finished Stage 1 (v1.0.0):
-file input, SRS export, measurable NFRs, agent evals, project context, orchestrator, architecture and database agents
-(docs/TASKS.md, tasks 13–24).
+Multi-agent platform that turns software requirements into software. **We are building Stage 3 (build and test existing
+projects)**, on top of Stage 2 (Design): Docker sandbox, workspaces and Git, stack profiles, baseline and scans,
+Repository Analysis, QA, Defect Analysis and Coding Agents, fix loop, reports (docs/TASKS.md, tasks 26–53; SRS 16.5).
 
 ## Read before working
 - docs/TASKS.md: what to build next. Do one task at a time.
@@ -10,10 +10,11 @@ file input, SRS export, measurable NFRs, agent evals, project context, orchestra
 - docs/REQUIREMENT_AGENT.md: before touching agent code
 - docs/DESIGN_AGENTS.md: before touching the architecture or database agents
 - docs/SECURITY.md, docs/TESTING.md
-- docs/SRS.md: full product scope; section 16 overrides earlier sections. Open only the parts you need.
+- docs/SRS.md: full product scope; section 16 overrides earlier sections, and 16.5 (v1.2, Stage 3) overrides 16.1–16.4. Open only the parts you need.
 
 ## Stack
-Ubuntu, Python, Django, Django Ninja, PostgreSQL, Celery, Redis, LangGraph, OpenAI API, React + TypeScript, Pytest, Playwright.
+Ubuntu, Python, Django, Django Ninja, PostgreSQL, Celery, Redis, LangGraph, OpenAI API, React + TypeScript, Pytest, Playwright;
+Stage 3 adds rootless Docker (CLI) and Git.
 
 ## Rules
 - Propose a plan and wait for approval before editing.
@@ -23,7 +24,9 @@ Ubuntu, Python, Django, Django Ninja, PostgreSQL, Celery, Redis, LangGraph, Open
 - Never read, print or commit `.env`. Add new variables to `.env.example`.
 - Tests never call a real model; use the fake provider.
 - Do not delete or weaken a test to make it pass.
-- Do not add features from stages after Stage 2 (Git, Docker sandbox, coding agents, Ollama).
+- Do not add features from later stages: `build_new` (new projects), pull request creation, the local runner, stack profiles
+  other than Django + React and Java Maven, pgvector embeddings, Ollama.
+- Agents never get a free shell, never touch the host, and stack knowledge stays in stack profiles (docs/SECURITY.md, Stage 3).
 - Ask before adding a dependency.
 
 ## Versions
