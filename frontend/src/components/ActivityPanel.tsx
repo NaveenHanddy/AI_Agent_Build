@@ -30,6 +30,21 @@ const ACTION_TEXT: Record<string, string> = {
   "context.added": "added project context",
   "context.updated": "edited project context",
   "context.deactivated": "deactivated project context",
+  "design.edited": "edited a design",
+  "design.draft_created": "created a new design draft",
+  "design.approved": "approved a design",
+  "design.rejected": "rejected a design",
+  "design.marked_stale": "design out of date",
+  "workflow.started": "started a design workflow",
+  "workflow.waiting_approval": "workflow waiting for approval",
+  "workflow.gate_approved": "approved a workflow step",
+  "workflow.gate_rejected": "rejected a workflow step",
+  "workflow.gate_skipped": "workflow step already approved",
+  "workflow.task_retried": "workflow step retried",
+  "workflow.succeeded": "workflow finished",
+  "workflow.failed": "workflow failed",
+  "workflow.cancelled": "cancelled a workflow",
+  "workflow.resumed": "resumed a workflow",
 };
 
 function describe(details: Record<string, unknown>): string {

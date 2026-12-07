@@ -1,4 +1,4 @@
-# Setup guide (Stage 1)
+# Setup guide (Stages 1 and 2)
 
 Tested on Ubuntu 24.04 with Python 3.12, PostgreSQL 16, Redis 7 and Node 22. The nginx example was checked with Ubuntu's nginx 1.24.
 
@@ -96,7 +96,7 @@ Use three terminals, each run from the repository folder with `source .venv/bin/
 | Terminal | Command | What it is |
 |---|---|---|
 | 1 | `python backend/manage.py runserver` | API on port 8000. Health check: http://127.0.0.1:8000/api/health. API docs: http://127.0.0.1:8000/api/docs |
-| 2 | `cd backend && celery -A config worker -l info` | Runs analyses. Without it, runs stay "Waiting for a worker…". |
+| 2 | `cd backend && celery -A config worker -l info` | Runs analyses and the design workflow. Without it, runs stay "Waiting for a worker…" and workflow steps stay *pending*. |
 | 3 | `cd frontend && npm run dev` | The app: open http://localhost:5173 |
 
 **First run:**
@@ -104,7 +104,14 @@ Use three terminals, each run from the repository folder with `source .venv/bin/
 2. Create a project.
 3. On **Requirements**, paste made-up text, then **Save text** and **Analyse latest text**.
 4. Open the draft when it finishes, then edit and approve it.
-5. Read the **SRS document** tab.
+5. Read the **SRS document** tab, and download it as Markdown, DOCX or PDF.
+
+**Design (Stage 2):**
+1. On **Requirements** you can also upload a PDF, DOCX, Markdown or text file (such as an existing SRS) instead of pasting text; it is analysed the same way.
+2. With an approved requirements version, open the **Design** tab and **Start design**. The architecture agent runs first; the workflow then waits for the owner.
+3. Follow **Review and decide** to the architecture: read it, look at the diagrams, edit it (as JSON) if needed, then **Approve** (or **Reject**, which stops the workflow; **Resume** tries again).
+4. The database agent then runs from the approved architecture. Review and approve it the same way, and **Download SQL script** (the platform never runs it).
+5. When a later requirements version is approved, the affected sections of the approved designs are marked *out of date*; **Update designs** on the Design tab redoes only those sections as new drafts.
 
 The owner can see every step on the project's **Activity** tab.
 
@@ -112,7 +119,7 @@ The owner can see every step on the project's **Activity** tab.
 ```bash
 pytest                       # backend; skips the browser test
 cd frontend && npm test      # frontend
-pytest -m e2e                # whole journey in a browser; once first: playwright install chromium
+pytest -m e2e                # both journeys (requirements; upload to design and SQL) in a browser; once first: playwright install chromium
 ```
 No test calls a real model, and none needs Redis or a running server.
 
@@ -182,7 +189,8 @@ Restarting the worker waits for a running analysis to finish, up to its time lim
 - **Logs:** `journalctl -u ai-platform-web -u ai-platform-worker`. Log lines never include requirement text, model output or keys. However, a traceback from an unexpected crash can show data from the code that failed, so keep the journal as private as the database.
 - **Backups:** `pg_dump -Fc ai_platform > ai_platform-$(date +%F).dump`. Restore with `pg_restore -d ai_platform`. The database holds everything except uploaded files, including runs, usage and the audit log, so back it up daily and keep `.env` somewhere safe. Back up `DJANGO_MEDIA_ROOT` with it (for example `tar czf media-$(date +%F).tgz -C /srv/ai-platform media`); the requirement text extracted from each file is in the database either way.
 - **Rotating a model key:** change the provider's key (such as `GEMINI_API_KEY`) in `.env`, then restart both services.
-- **Stuck runs:** if a worker dies, its run is marked *interrupted* about 11 minutes after its last update, and an editor can **Resume** it. A run that stays *pending* means no worker is running or Redis is down.
+- **Stuck runs:** if a worker dies, its run is marked *interrupted* about 11 minutes after its last update, and an editor can **Resume** it. A run that stays *pending* means no worker is running or Redis is down. A design workflow whose step was interrupted fails, and **Resume** on the Design tab continues it from that step.
+- **Prompt or model changes:** rerun the evaluation set (`python backend/manage.py run_agent_evals`, spends tokens). It covers the requirement agent; the design agents have no evaluation cases yet (docs/ACCEPTANCE.md).
 - **Usage:** each project's **Usage** tab shows tokens per run. Costs aren't calculated in Stage 1.
 
 ## 9. Troubleshooting
@@ -193,6 +201,10 @@ Restarting the worker waits for a running analysis to finish, up to its time lim
 | Run fails mentioning the API key or quota | Check the provider's key and your billing on that platform. Then **Resume** the run. |
 | Run fails: "rejected the request (HTTP 400)" on Gemini, Groq or another compatible platform | The model may not accept JSON schemas: set its `*_JSON_MODE=json_object`. |
 | Runs stay "Waiting for a worker…" | Start the Celery worker. Check `redis-cli ping`. |
+| A design step fails: "No active model is configured for …" | The design agents use their own config (`architecture_design`, `database_design`) or else the `requirement_analysis` one: run `seed_model_config`, then **Resume** the workflow. |
+| Diagrams show "could not be drawn" | The Mermaid text is shown instead. Fix it with **Edit** (the backend checks it on save). |
+| `pytest -m e2e` errors with "Executable doesn't exist" | Run `playwright install chromium` once. |
+| PDF export warns about HarfBuzz-Subset | Install `libharfbuzz-subset0` (section 1). |
 | `403` "CSRF verification failed" on a server | `DJANGO_CSRF_TRUSTED_ORIGINS` must be exactly the site's origin, such as `https://ai.example.com`. |
 | Endless redirects on a server | nginx must send `X-Forwarded-Proto`, and `DJANGO_BEHIND_HTTPS_PROXY=true` must be set. |
 | `DJANGO_SECRET_KEY must not be empty` | Fill it in `.env` (section 3). |

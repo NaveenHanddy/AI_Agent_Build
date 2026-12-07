@@ -31,4 +31,4 @@ Decisions (approved 2026-12-04):
 - [x] 21. Database Design Agent (FR-006): entities, tables, keys, relationships, indexes, constraints, ER diagram (Mermaid), SQL scripts (generated, never run); code-based consistency check fed back to the agent once; versioned documents with review, edit and approval
 - [x] 22. Change requests (AR-04): when a new requirement version is approved, mark only the affected design sections stale and re-run with just the changes; approved designs are never overwritten (a new draft instead)
 - [x] 23. Screens: workflow progress and approval gates, architecture and database review, edit and approval with diagrams, stale markers, upload and export
-- [ ] 24. Stage 2 acceptance check: extend the browser journey (upload, then requirements, architecture, database and export), check against the Stage 2 parts of the SRS, update SETUP.md
+- [x] 24. Stage 2 acceptance check: extend the browser journey (upload, then requirements, architecture, database and export), check against the Stage 2 parts of the SRS, update SETUP.md

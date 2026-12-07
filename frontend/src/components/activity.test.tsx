@@ -33,6 +33,26 @@ describe("activity log", () => {
     expect(api.find("GET", "/projects/7/audit?before=8")).toHaveLength(1);
   });
 
+  it("names design and workflow events", async () => {
+    fakeApi({
+      "GET /auth/me": USER,
+      "GET /projects/7": project("owner"),
+      "GET /projects/7/audit": {
+        entries: [
+          entry(12, "workflow.gate_approved", { workflow_id: 5, task: "architecture_approval" }),
+          entry(11, "design.approved", { design_id: 40, kind: "architecture", number: 1 }),
+          entry(10, "workflow.started", { workflow_id: 5, template: "design", requirement_version_id: 30 }),
+        ],
+        next_before: null,
+      },
+    });
+    renderApp("/projects/7?tab=activity");
+
+    expect(await screen.findByText("approved a workflow step")).toBeInTheDocument();
+    expect(screen.getByText("approved a design")).toBeInTheDocument();
+    expect(screen.getByText("started a design workflow")).toBeInTheDocument();
+  });
+
   it("is hidden from editors and viewers", async () => {
     for (const role of ["editor", "viewer"] as const) {
       const api = fakeApi({
