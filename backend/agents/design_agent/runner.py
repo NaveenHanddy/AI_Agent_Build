@@ -35,7 +35,7 @@ Status = AgentExecution.Status
 MAX_ATTEMPTS = 2
 SAVED_STATE_KEYS = (
     "text", "sources", "mask_counts", "attempts", "output", "errors", "design_version_id", "input_hash",
-    "reused_from", "failure", "error_temporary",
+    "reused_from", "failure", "error_temporary", "carried_over",
 )
 
 
@@ -67,6 +67,7 @@ class State(TypedDict, total=False):
     design_version_id: Optional[int]
     input_hash: str
     reused_from: Optional[int]
+    carried_over: bool  # A change request with nothing to change (no model call).
     failure: Optional[str]
     error_temporary: bool
 
@@ -87,6 +88,50 @@ def start_node(state: State) -> str:
     if state.get("text"):
         return "generate"
     return "check_input"
+
+
+def base_up_to_date(design_id: int, requirement_version_id: int) -> bool:
+    from designs.models import DesignVersion
+
+    base = DesignVersion.objects.get(pk=design_id)
+    return base.requirement_version_id == requirement_version_id and not base.stale_sections
+
+
+def effective_prompt_version(spec: DesignAgentSpec, sources: dict) -> str:
+    from agents.design_agent.prompts import UPDATE_PROMPT_VERSION
+
+    return f"{spec.prompt_version}+{UPDATE_PROMPT_VERSION}" if sources.get("base_design_id") else spec.prompt_version
+
+
+def system_prompt(spec: DesignAgentSpec, sources: dict) -> str:
+    from agents.design_agent.prompts import UPDATE_RULES
+
+    return spec.system_prompt + (UPDATE_RULES if sources.get("base_design_id") else "")
+
+
+def base_design_id(execution: AgentExecution, kind: str):
+    """For a change request: the latest approved design of the kind (None: design from scratch)."""
+    from designs.models import DesignVersion
+
+    if not execution.input.get("update"):
+        return None
+    base = (
+        DesignVersion.objects.filter(project_id=execution.project_id, kind=kind, status="approved")
+        .order_by("-number").first()
+    )
+    return base.id if base else None
+
+
+def update_problems(execution: AgentExecution, kind: str, output: dict, sources: dict) -> list[str]:
+    """In a change request, sections that are not stale must come back unchanged."""
+    from designs.models import DesignVersion
+    from designs.services import _all_contents
+    from designs.stale import unchanged_errors
+
+    if not sources.get("base_design_id"):
+        return []
+    base = DesignVersion.objects.get(pk=sources["base_design_id"], project_id=execution.project_id)
+    return unchanged_errors(kind, output, base, _all_contents(execution.project_id, kind))
 
 
 def model_config(purpose: str):
@@ -129,11 +174,21 @@ def build_graph(spec: DesignAgentSpec, execution: AgentExecution, on_step, befor
         if not data["requirements"]["items"]:
             return {"failure": "The approved requirement version has no active requirements."}
         sources = {**sources, **data.get("sources", {})}
+        update = {}
+        if "design" in data:
+            base, changes = data["design"], data["changes"]
+            if base_up_to_date(base["id"], sources["requirement_version_id"]):
+                # Nothing to do: the approved design is kept as it is (its gate passes at once).
+                return {"sources": sources, "design_version_id": base["id"], "carried_over": True}
+            if not changes["stale_sections"]:
+                # Nothing it covers changed: a new draft with the same content, no model call.
+                update = {"output": base["content"], "carried_over": True}
+        prompt_version = effective_prompt_version(spec, sources)
         masked = mask(spec.render(data))
-        digest = input_hash(masked.text, spec.prompt_version, execution.model)
-        AgentExecution.objects.filter(pk=execution.pk).update(input_hash=digest)
+        digest = input_hash(masked.text, prompt_version, execution.model)
+        AgentExecution.objects.filter(pk=execution.pk).update(input_hash=digest, prompt_version=prompt_version)
         return {"text": masked.text, "sources": sources, "mask_counts": masked.counts, "attempts": 0, "errors": [],
-                "input_hash": digest}
+                "input_hash": digest, **update}
 
     @node("reuse_check")
     def reuse_check(state):
@@ -160,7 +215,7 @@ def build_graph(spec: DesignAgentSpec, execution: AgentExecution, on_step, befor
         try:
             result = service.generate(
                 purpose=spec.purpose,
-                messages=build_messages(spec.system_prompt, state["text"], state.get("errors") or None),
+                messages=build_messages(system_prompt(spec, state["sources"]), state["text"], state.get("errors") or None),
                 schema=spec.schema,
                 execution=execution,
                 config=config,
@@ -210,7 +265,12 @@ def build_graph(spec: DesignAgentSpec, execution: AgentExecution, on_step, befor
                      ("validate", validate), ("save", save), ("give_up", give_up)):
         graph.add_node(name, fn)
     graph.add_conditional_edges(START, start_node, ["check_input", "generate", "validate", END])
-    graph.add_conditional_edges("check_input", lambda s: END if s.get("failure") else "reuse_check", ["reuse_check", END])
+    def after_check(state):
+        if state.get("failure") or state.get("design_version_id"):
+            return END
+        return "validate" if state.get("output") is not None else "reuse_check"
+
+    graph.add_conditional_edges("check_input", after_check, ["reuse_check", "validate", END])
     graph.add_conditional_edges("reuse_check", lambda s: END if s.get("design_version_id") else "generate", ["generate", END])
     graph.add_conditional_edges("generate", lambda s: END if s.get("failure") else "validate", ["validate", END])
     graph.add_conditional_edges("validate", after_validate, ["save", "generate", "give_up"])

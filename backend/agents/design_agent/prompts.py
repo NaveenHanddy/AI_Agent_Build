@@ -44,6 +44,33 @@ def render_context(data: dict) -> str:
     return "\n\n".join(f"[{e['kind']}] {e['title']}\n{e['content']}" for e in entries)
 
 
+UPDATE_PROMPT_VERSION = "design-update-v1"
+
+UPDATE_RULES = """
+
+This run is a change request: the requirements changed after the design was approved.
+- <design> holds the approved design, with its section ids. <changes> lists the sections that \
+are out of date (with the requirement codes behind them) and the requirement codes that were \
+changed, removed or added since it was made.
+- Return the full design. Change only the sections listed as out of date, and add what new \
+requirements need. Every other section must come back exactly as it is: the same name and the \
+same content. If <changes> has a "document" entry with scope "all", any part may change.
+- Leave ids empty: sections are matched to the approved design by name. Do not trace anything \
+to a removed requirement code."""
+
+
+def render_update(data: dict) -> list[str]:
+    """The extra blocks of a change request, or nothing."""
+    if "design" not in data:
+        return []
+    return [
+        "The approved design to update:",
+        json_block("design", data["design"]["content"]),
+        "What changed:",
+        json_block("changes", data["changes"]),
+    ]
+
+
 def block(tag: str, text: str) -> str:
     return f"<{tag}>\n{neutralise_tags(text)}\n</{tag}>"
 

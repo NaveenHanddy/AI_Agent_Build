@@ -163,6 +163,7 @@ def approve_design(version: DesignVersion, user, comment: str = "") -> DesignVer
     """Approve a draft (owner only). Records the approval, writes the project context, and
     releases the workflow gate waiting on it, in one transaction."""
     from context.services import record_design_approval
+    from designs.stale import mark_database_for_architecture
     from requirements.models import Approval
 
     with transaction.atomic():
@@ -183,6 +184,8 @@ def approve_design(version: DesignVersion, user, comment: str = "") -> DesignVer
         Approval.objects.create(kind=locked.kind, design_version=locked, user=user,
                                 decision=Approval.Decision.APPROVED, comment=comment.strip())
         record_design_approval(locked, user)
+        if locked.kind == Kind.ARCHITECTURE:
+            mark_database_for_architecture(locked)
         record("design.approved", user=user, project=project, design_id=locked.id, kind=locked.kind, number=locked.number)
         _decide_gate(locked, True, user, comment)
     return locked

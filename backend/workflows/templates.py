@@ -17,11 +17,16 @@ class TaskSpec:
     max_attempts: int = 2
 
 
+DESIGN_TASKS = [
+    TaskSpec("architecture", AGENT, ARCHITECTURE_DESIGN),
+    TaskSpec("architecture_approval", GATE, depends_on=["architecture"]),
+    TaskSpec("database", AGENT, DATABASE_DESIGN, depends_on=["architecture_approval"]),
+    TaskSpec("database_approval", GATE, depends_on=["database"]),
+]
+
 TEMPLATES: dict[str, list[TaskSpec]] = {
-    WorkflowRun.Template.DESIGN: [
-        TaskSpec("architecture", AGENT, ARCHITECTURE_DESIGN),
-        TaskSpec("architecture_approval", GATE, depends_on=["architecture"]),
-        TaskSpec("database", AGENT, DATABASE_DESIGN, depends_on=["architecture_approval"]),
-        TaskSpec("database_approval", GATE, depends_on=["database"]),
-    ],
+    WorkflowRun.Template.DESIGN: DESIGN_TASKS,
+    # Change request (task 22): the same steps, but each agent updates the approved design of its
+    # kind, changing only its stale sections (designs.stale). The input carries `update: true`.
+    WorkflowRun.Template.DESIGN_UPDATE: DESIGN_TASKS,
 }

@@ -121,12 +121,14 @@ React UI -> API -> workflows (orchestrator) -> Celery -> agent registry -> requi
 - `context.services.build_for(agent, project, sources)` assembles what an agent needs: the approved versions, active context entries, and for change requests the earlier design. It's always filtered by project.
 - The run's `input_hash` is the sha256 of that input plus the prompt version and model. If a succeeded run of the same agent in the same project has the same hash, its result is reused instead of calling the model, unless the user asks for a fresh run. The requirement analysis does this in its `reuse_check` step; the design agents will in tasks 20 and 21.
 
-### Change requests (task 22)
-- When a requirement version is approved, the latest design of each kind made from an earlier requirement version gets `stale_sections`:
-  - every section whose `requirement_codes` include a code that was changed or removed between the two versions
-  - a whole-document note for new codes
-- A database design also goes stale when its architecture does.
-- The `design_update` workflow sends only those sections and codes to the agent. The result is a new draft, and the approved design stays as it is.
+### Change requests (task 22, built)
+- `designs/stale.py`. When a requirement version is approved (inside `approve_version`), the latest **approved** design of each kind made from an earlier requirement version gets `stale_sections`, recomputed against that design's own requirement version (so several approvals in a row add up):
+  - every section whose `requirement_codes` include a code that was changed (any field) or removed between the two versions
+  - a whole-document note (`scope: additions`) for new codes
+- A database design also goes stale (`scope: all`) when its architecture does, and when a different architecture is approved after it (not when the same content is carried over).
+- Marking never changes a design's content. A draft made from an older requirement version, or an approved design with stale sections, can't be approved until it is updated.
+- The `design_update` workflow has the same steps as `design`; its input has `update: true`. Each design agent then gets the latest approved design of its kind (`<design>`), the stale sections and the code changes (`<changes>`), and the update rules (prompt `<agent prompt>+design-update-v1`). A code check (`stale.unchanged_errors`) rejects output in which a section that isn't stale is missing or different, and it goes back to the agent once like any invalid output. The result is a new draft based on the approved design.
+- No model call when there is nothing to redo: if no section is stale, the step saves a new draft with the same content for the new requirement version; if the approved design is already made from that version and has no stale sections, the step keeps it and its gate passes at once.
 
 ### Files and exports (tasks 16 and 17)
 - **Storage:** uploads go to `DJANGO_MEDIA_ROOT` (default `<repo>/media/`, ignored by git). It's outside the web root, nginx doesn't serve it, and files are downloaded only through the API after a project access check.

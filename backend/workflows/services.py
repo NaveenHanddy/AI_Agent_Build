@@ -82,6 +82,9 @@ def start_workflow(project: Project, user, template: str, run_input: dict) -> Wo
         if active_workflow(project.id):
             raise WorkflowError("This project already has a workflow in progress.")
         _check_no_active_analysis(project)
+        if template == WorkflowRun.Template.DESIGN_UPDATE:
+            _check_update_needed(project, latest)
+            run_input = {**run_input, "update": True}
 
         run = WorkflowRun.objects.create(project=project, template=template, input=run_input, created_by=user)
         for position, spec in enumerate(TEMPLATES[template]):
@@ -95,6 +98,19 @@ def start_workflow(project: Project, user, template: str, run_input: dict) -> Wo
         )
         enqueue_advance(run.id)
     return run
+
+
+def _check_update_needed(project: Project, latest) -> None:
+    from designs.models import DesignVersion
+
+    approved = {
+        kind: DesignVersion.objects.filter(project=project, kind=kind, status="approved").order_by("-number").first()
+        for kind in (DesignVersion.Kind.ARCHITECTURE, DesignVersion.Kind.DATABASE)
+    }
+    if approved[DesignVersion.Kind.ARCHITECTURE] is None:
+        raise WorkflowError("There is no approved architecture to update. Run the design workflow first.")
+    if all(d is None or (d.requirement_version_id == latest.id and not d.stale_sections) for d in approved.values()):
+        raise WorkflowError("The approved designs are already up to date.")
 
 
 # --- Advance -----------------------------------------------------------------------------------
@@ -126,6 +142,11 @@ def advance(run_id: int) -> Optional[WorkflowRun]:
                 ):
                     if task.kind == AgentTask.Kind.AGENT:
                         _start_agent(run, task, by_key)
+                    elif _already_approved(task, by_key):
+                        # A change request kept the approved design as it is: nothing to approve.
+                        task.status = TaskStatus.SUCCEEDED
+                        task.save(update_fields=["status", "updated_at"])
+                        record_for_project_id("workflow.gate_skipped", run.project_id, workflow_id=run.id, task=task.key)
                     else:
                         task.status = TaskStatus.WAITING_APPROVAL
                         task.save(update_fields=["status", "updated_at"])
@@ -135,6 +156,15 @@ def advance(run_id: int) -> Optional[WorkflowRun]:
             _set_run_status(run, tasks)
         run.save()
     return run
+
+
+def _already_approved(gate: AgentTask, by_key: dict) -> bool:
+    from designs.models import DesignVersion
+
+    ids = [by_key[d].output.get("design_version_id") for d in gate.depends_on]
+    return bool(ids) and all(ids) and DesignVersion.objects.filter(
+        pk__in=ids, status=DesignVersion.Status.APPROVED
+    ).count() == len(set(ids))
 
 
 def _take_in_execution(run: WorkflowRun, task: AgentTask, by_key: dict) -> None:

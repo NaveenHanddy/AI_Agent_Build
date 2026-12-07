@@ -46,6 +46,8 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 | version.edited, version.approved | actor | `version_id`, `number` |
 | design.edited, design.approved, design.rejected | actor | `design_id`, `kind`, `number` |
 | design.draft_created | actor | `design_id`, `kind`, `number`, `based_on_number` (an edit of an approved design) |
+| design.marked_stale | none | `design_id`, `kind`, `number`, `sections` (count) |
+| workflow.gate_skipped | none (worker) | `workflow_id`, `task` |
 | workflow.started | actor | `workflow_id`, `template`, `requirement_version_id` |
 | workflow.waiting_approval | none (worker) | `workflow_id`, `task` |
 | workflow.gate_approved, workflow.gate_rejected | owner | `workflow_id`, `task` |
@@ -63,9 +65,9 @@ Written by `audit.services.record()` in the same transaction as the action, so a
 | requirement_files | 16 (built) | project, uploaded_by, original_name (display only, never used as a path), content_type (detected from the bytes), size_bytes, sha256, storage_path (generated: `<project_id>/<uuid>` under `MEDIA_ROOT`), characters, extracted_input (the project_requirements row holding its text). Only files whose text was extracted are stored: a rejected upload leaves no row and no file, only an audit entry. |
 | project_context | 18 (built) | project, kind (requirements, architecture_decision, standard, technology), title (≤ 200), content (≤ 20,000), source_requirement_version or source_design_version (null for entries people write), active, created_by. At most 200 active entries per project. |
 | agent_executions (new field) | 18 (built) | input_hash: sha256 of the agent's assembled input (source version ids, context, prompt version, model) |
-| workflow_runs | 19 (built) | project, template (`design`, `design_update`), status (pending, running, waiting_approval, succeeded, failed, cancelled), input (JSON: requirement_version_id, and for `design_update` the changed codes), created_by, started_at, finished_at, error |
+| workflow_runs | 19, 22 (built) | project, template (`design`, `design_update`), status (pending, running, waiting_approval, succeeded, failed, cancelled), input (JSON: requirement_version_id, and for `design_update` the changed codes), created_by, started_at, finished_at, error |
 | agent_tasks | 19 (built) | workflow_run, key (unique per run, e.g. `architecture`), kind (agent, approval_gate), agent (registry name; blank for gates), depends_on (list of keys), position, status (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), attempts, max_attempts (default 2), execution (latest agent_executions row), output (JSON: design_version_id), error |
-| design_versions | 20, 21 (built) | project, kind (architecture, database), number (1, 2, ... per project and kind), status (draft, approved), based_on (same kind), requirement_version (the approved one it was made from), architecture_version (for kind database: the approved architecture used), content (JSON, validated by the kind's schema in docs/DESIGN_AGENTS.md), stale_sections (JSON: section id, reason, requirement codes), execution (the run that produced it; null for an edit), created_by |
+| design_versions | 20–22 (built) | project, kind (architecture, database), number (1, 2, ... per project and kind), status (draft, approved), based_on (same kind), requirement_version (the approved one it was made from), architecture_version (for kind database: the approved architecture used), content (JSON, validated by the kind's schema in docs/DESIGN_AGENTS.md), stale_sections (JSON: [{section (an id, or `document`), reason, requirement_codes, scope (document only: additions or all)}]; set on approved designs by change requests), execution (the run that produced it; null for an edit), created_by |
 | approvals (changed) | 19, 20 (built) | kind (requirement, architecture, database), decision (approved, rejected), comment, user, and exactly one subject: requirement_version or design_version. Stage 1 rows became kind `requirement` (migration `requirements.0005`, a rename that keeps them). |
 
 ## Stage 2 rules (planned)

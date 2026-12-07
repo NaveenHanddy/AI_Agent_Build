@@ -127,7 +127,7 @@ Entry: `{"id", "project_id", "kind", "title", "content", "active", "source_requi
 ## Workflows and approvals (task 19)
 | Endpoint | Role | Body | Success | Errors |
 |---|---|---|---|---|
-| POST /projects/{id}/workflows | editor | `{template: "design", requirement_version_id}` | 202 workflow run (`pending`); the orchestrator runs it in the worker | 403, 404 (project, or a version of another project), 409 (archived; a workflow pending, running or waiting for approval; an analysis in progress; the version isn't the latest approved), 422 (other template) |
+| POST /projects/{id}/workflows | editor | `{template: "design" \| "design_update", requirement_version_id}`. `design_update` is a change request (task 22): each step updates the approved design of its kind, changing only its stale sections | 202 workflow run (`pending`); the orchestrator runs it in the worker | 403, 404 (project, or a version of another project), 409 (archived; a workflow pending, running or waiting for approval; an analysis in progress; the version isn't the latest approved), 409 also for `design_update` without an approved architecture, or when the approved designs are already up to date; 422 (other template) |
 | GET /projects/{id}/workflows | viewer | none | 200 runs with their tasks, newest first (at most 50) | 404 |
 | GET /workflows/{id} | viewer | none | 200 the run with its tasks (the execution log). Reading an active run also notices a step whose worker died | 404 |
 | POST /workflows/{id}/cancel | editor | none | 200 run (`cancelled`); the running step's agent run is cancelled | 403, 404, 409 (not pending, running or waiting) |
@@ -136,7 +136,7 @@ Entry: `{"id", "project_id", "kind", "title", "content", "active", "source_requi
 
 Workflow: `{"id", "project_id", "template", "status", "input", "error", "created_by", "created_at", "started_at", "finished_at", "tasks"}`. Statuses: pending, running, waiting_approval, succeeded, failed, cancelled.
 Task: `{"key", "kind" (agent, approval_gate), "agent", "depends_on", "status" (blocked, ready, running, waiting_approval, succeeded, failed, cancelled), "attempts", "max_attempts", "error", "output" (e.g. `{design_version_id}`), "execution": {id, status, step, error, model, prompt_version, input_hash, started_at, finished_at, model_calls, input_tokens, output_tokens} or null}`.
-Gates are decided by approving or rejecting the design version they wait on (tasks 20 and 21). While a workflow is pending or running, POST /projects/{id}/analyses returns 409; an agent run that belongs to a workflow is resumed only through the workflow (409 from /analyses/{id}/resume).
+Gates are decided by approving or rejecting the design version they wait on (tasks 20 and 21). A gate whose step kept an already approved design (a change request with nothing to change) passes at once. While a workflow is pending or running, POST /projects/{id}/analyses returns 409; an agent run that belongs to a workflow is resumed only through the workflow (409 from /analyses/{id}/resume).
 
 ## Designs (tasks 20 and 21)
 | Endpoint | Role | Body | Success | Errors |
@@ -148,7 +148,7 @@ Gates are decided by approving or rejecting the design version they wait on (tas
 | GET /designs/{id}/sql | viewer | none | 200 the PostgreSQL DDL script as a `text/plain` attachment `<project>-database-v<n>[-draft].sql`, generated from the validated tables (never run by the platform), with `no-store` and a sandboxing Content-Security-Policy | 404, 422 (not a database design) |
 | POST /designs/{id}/reject | owner | `{comment?}` | 200 design (stays a draft). Records a rejection; a workflow waiting on it is cancelled (resuming it runs the step fresh) | 403, 404, 409 (archived, already approved) |
 
-Design summary: `{"id", "project_id", "kind", "number", "status", "requirement_version_id", "requirement_version_number", "architecture_version_id", "based_on_id", "execution_id", "stale_sections", "created_by", "created_at", "updated_at"}`. Design: the summary plus `content`, `latest_decision` ({user, decision, comment, created_at} or null), `can_approve`, `approve_blocked_reason`, `prompt_version` and `model` (of the run that made it; blank for an edit).
+Design summary: `{"id", "project_id", "kind", "number", "status", "requirement_version_id", "requirement_version_number", "architecture_version_id", "based_on_id", "execution_id", "stale_sections", "created_by", "created_at", "updated_at"}`. `stale_sections` (task 22) lists `{section, reason, requirement_codes, scope?}`: a section id such as `CMP-002`, or `document` with scope `additions` (new requirement codes) or `all` (the architecture changed). Design: the summary plus `content`, `latest_decision` ({user, decision, comment, created_at} or null), `can_approve`, `approve_blocked_reason`, `prompt_version` and `model` (of the run that made it; blank for an edit).
 
 ## Activity (audit log)
 | Endpoint | Role | Body | Success | Errors |
@@ -156,12 +156,3 @@ Design summary: `{"id", "project_id", "kind", "number", "status", "requirement_v
 | GET /projects/{id}/audit?before= | owner | none | 200 `{entries: [{id, action, user, details, created_at}], next_before}`; newest first, 100 per page; pass `before=<next_before>` for the next page (`next_before` is null on the last page) | 403 (editor, viewer), 404, 422 (`before` < 1) |
 
 Actions and their details are listed in docs/DATA_MODEL.md. Account events (register, login, logout) have no project and are visible only in the Django admin, which is read-only for audit logs.
-
-## Stage 2 (planned)
-Same rules as Stage 1: session and CSRF, the error shape, 404 for projects the user can't access, 403 for a role that's too low, and 409 for archived projects.
-
-| Endpoint | Role | Task | Purpose |
-|---|---|---|---|
-| POST /projects/{id}/workflows with `template: "design_update"` | editor | 22 | Update only the stale sections after a new requirement version is approved |
-
-Evaluation runs (task 14, built) have no HTTP API: they run with `manage.py run_agent_evals` and can be read in the admin.

@@ -100,3 +100,4 @@ The Architecture Design Agent (FR-005, task 20) and the Database Design Agent (F
 - The agent gets the current approved design, the stale section ids and the changed requirement codes.
 - It returns a full design. Sections not marked stale must come back unchanged (same ids and content), and code checks reject any other change.
 - The result is a new draft based on the approved design. The approved design is never changed.
+- Built in task 22: see docs/ARCHITECTURE.md (Change requests). A `document` entry with scope `all` (the architecture changed) lets any part of a database design change.

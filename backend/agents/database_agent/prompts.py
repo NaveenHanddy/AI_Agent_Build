@@ -1,6 +1,6 @@
 """Prompt for the Database Design Agent. Change PROMPT_VERSION whenever the text changes
 (AR-07: every output records its prompt version)."""
-from agents.design_agent.prompts import block, json_block, render_context, render_requirements
+from agents.design_agent.prompts import block, json_block, render_context, render_requirements, render_update
 
 PROMPT_VERSION = "database-design-v1"
 
@@ -44,5 +44,6 @@ def render(data: dict) -> str:
         json_block("architecture", data["architecture"]),
         "Project context (standards, technology choices and earlier decisions to follow):",
         block("context", render_context(data)),
+        *render_update(data),
     ]
     return "\n\n".join(parts)

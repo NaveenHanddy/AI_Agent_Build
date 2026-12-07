@@ -24,7 +24,7 @@ LIST_LIMIT = 50
 
 
 class WorkflowIn(Schema):
-    template: Literal["design"]
+    template: Literal["design", "design_update"]
     requirement_version_id: int
 
 

@@ -308,6 +308,7 @@ def edit_version(
 def approve_version(version: RequirementVersion, user, comment: str = "") -> RequirementVersion:
     """Approve a draft: record the approval and freeze its SRS markdown, in one transaction."""
     from context.services import record_requirement_approval
+    from designs.stale import mark_for_requirement_approval
     from requirements.srs import build_srs
 
     with transaction.atomic():
@@ -332,6 +333,7 @@ def approve_version(version: RequirementVersion, user, comment: str = "") -> Req
         )
         SrsDocument.objects.create(version=locked, markdown=build_srs(locked))
         record_requirement_approval(locked, user)
+        mark_for_requirement_approval(locked)  # Change requests (task 22): affected design sections.
         record("version.approved", user=user, project=project, version_id=locked.id, number=locked.number)
     return locked
 

@@ -224,8 +224,25 @@ def build_for(agent: str, project: Project, sources: Optional[dict] = None) -> d
         architecture = _approved_architecture(project, sources.get("architecture_version_id"))
         data["architecture"] = architecture_input(architecture)
         data["sources"]["architecture_version_id"] = architecture.id
+    if sources.get("base_design_id"):
+        data.update(_change_request(project, sources["base_design_id"], version))
+        data["sources"]["base_design_id"] = sources["base_design_id"]
     return data
 
+
+def _change_request(project: Project, design_id: int, version) -> dict:
+    """For a change request (task 22): the approved design being updated, its stale sections and
+    the requirement codes changed since it was made."""
+    from designs.models import DesignVersion
+    from designs.stale import code_changes
+
+    base = DesignVersion.objects.filter(pk=design_id, project=project, status="approved").first()
+    if base is None:
+        raise ContextError("The design to update was not found or is not approved.", 409)
+    return {
+        "design": {"id": base.id, "kind": base.kind, "number": base.number, "content": base.content},
+        "changes": {"stale_sections": base.stale_sections or [], **code_changes(base.requirement_version, version)},
+    }
 
 def _approved_architecture(project: Project, design_id=None):
     from designs.models import DesignVersion

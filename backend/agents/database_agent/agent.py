@@ -2,7 +2,7 @@
 (designs.database_checks) is fed back to the agent once, like any invalid output."""
 from agents.database_agent.prompts import PROMPT_VERSION, SYSTEM_PROMPT, render
 from agents.database_agent.schemas import DatabaseOutput
-from agents.design_agent.runner import DesignAgentSpec, run_design_agent
+from agents.design_agent.runner import DesignAgentSpec, base_design_id, run_design_agent, update_problems
 from agents.registry import DATABASE_DESIGN
 from ai_models.models import PURPOSE_DATABASE_DESIGN
 
@@ -12,6 +12,7 @@ def _sources(execution) -> dict:
     return {
         "requirement_version_id": execution.input.get("requirement_version_id"),
         "architecture_version_id": upstream.get("design_version_id") or execution.input.get("architecture_version_id"),
+        "base_design_id": base_design_id(execution, "database"),
     }
 
 
@@ -31,10 +32,11 @@ def _checks(execution, output: dict, sources: dict) -> list[str]:
 
     requirement, architecture = _versions(execution, sources)
     _, errors = validate_content("database", output, requirement, architecture)
-    return errors
+    return errors + update_problems(execution, "database", output, sources)
 
 
 def _save(execution, output: dict, sources: dict):
+    from designs.models import DesignVersion
     from designs.services import create_design
 
     requirement, architecture = _versions(execution, sources)
@@ -42,6 +44,7 @@ def _save(execution, output: dict, sources: dict):
         project=execution.project, kind="database", content=output, requirement_version=requirement,
         architecture_version=architecture, created_by=execution.created_by or execution.project.owner,
         execution=execution,
+        based_on=DesignVersion.objects.get(pk=sources["base_design_id"]) if sources.get("base_design_id") else None,
     )
 
 
